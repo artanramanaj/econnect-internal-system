@@ -1,0 +1,200 @@
+<div class="min-h-screen bg-gray text-light-black flex flex-col">
+  <header
+    class="flex flex-wrap items-center gap-3 px-8 py-3 bg-white border-b border-card-border min-h-17.25"
+  >
+    <nav [attr.aria-label]="'common.breadcrumb' | translate" class="flex gap-2 text-muted">
+      <a routerLink="/projects" class="text-muted no-underline hover:underline">
+        {{ 'projects.title' | translate }}
+      </a>
+      <span aria-hidden="true">/</span>
+      <span class="text-light-black font-semibold">{{ project()?.projectNumber ?? '…' }}</span>
+    </nav>
+  </header>
+
+  <main class="px-8 pt-7 pb-12 flex flex-col gap-5">
+    @if (error(); as message) {
+      <app-error-message variant="banner" [message]="message" />
+    }
+
+    @if (project(); as p) {
+      <div class="flex flex-col gap-1.5">
+        <div class="flex flex-wrap items-center gap-3.5">
+          <h1 class="m-0">{{ p.projectNumber }}</h1>
+          <span
+            class="inline-flex items-center h-6.5 px-2.5 rounded-full font-semibold"
+            [class]="statusClasses[p.status]"
+          >
+            <small>{{ ('projects.status.' + p.status) | translate }}</small>
+          </span>
+        </div>
+        <p class="m-0 text-muted-strong">{{ p.title }}</p>
+      </div>
+
+      <!-- What the accepted quote made of the project. -->
+      <section
+        [attr.aria-label]="'projects.detail.details' | translate"
+        class="bg-white border border-card-border rounded-[14px] p-5"
+      >
+        <dl class="m-0 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <dt class="text-muted"><small>{{ 'projects.detail.client' | translate }}</small></dt>
+            <dd class="m-0 font-semibold">{{ clientName(p) }}</dd>
+            <dd class="m-0 text-muted">
+              <small>{{ p.partner.partnerNumber }}@if (p.partner.city) { · {{ p.partner.city }} }</small>
+            </dd>
+          </div>
+
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <dt class="text-muted"><small>{{ 'projects.detail.site' | translate }}</small></dt>
+            @if (p.site; as site) {
+              <dd class="m-0 font-semibold">{{ site.name }}</dd>
+              @if (site.address || site.city) {
+                <dd class="m-0 text-muted">
+                  <small>{{ site.address }}@if (site.address && site.city) { , }{{ site.city }}</small>
+                </dd>
+              }
+            } @else {
+              <dd class="m-0 text-muted">{{ 'projects.detail.noSite' | translate }}</dd>
+            }
+          </div>
+
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <dt class="text-muted"><small>{{ 'projects.detail.manager' | translate }}</small></dt>
+            <dd class="m-0 font-semibold">{{ p.manager.name }}</dd>
+          </div>
+
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <dt class="text-muted"><small>{{ 'projects.detail.deadline' | translate }}</small></dt>
+            <dd class="m-0 font-semibold numeric" [class.text-danger]="overdue()">
+              {{ day(p.contractDeadline) }}
+            </dd>
+            @if (overdue()) {
+              <dd class="m-0 text-danger"><small>{{ 'projects.list.overdue' | translate }}</small></dd>
+            }
+          </div>
+
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <dt class="text-muted"><small>{{ 'projects.detail.orderRef' | translate }}</small></dt>
+            <dd class="m-0 font-semibold">{{ p.acceptance.clientOrderRef || '—' }}</dd>
+            @if (p.acceptance.acceptedAt; as at) {
+              <dd class="m-0 text-muted">
+                <small>
+                  {{
+                    'projects.detail.acceptedBy'
+                      | translate: { name: p.acceptance.acceptedBy?.name ?? '—', when: when(at) }
+                  }}
+                </small>
+              </dd>
+            }
+          </div>
+
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <dt class="text-muted"><small>{{ 'projects.detail.quote' | translate }}</small></dt>
+            <dd class="m-0">
+              <a [routerLink]="['/quotes', p.quote.id]" class="font-semibold text-link no-underline hover:underline">
+                {{ p.quote.quoteNumber }}
+              </a>
+              <span class="text-muted">
+                · {{ 'quotes.list.version' | translate: { version: p.acceptance.version } }}
+              </span>
+            </dd>
+            @if (p.acceptance.hasPdf) {
+              <dd class="m-0">
+                <button
+                  type="button"
+                  (click)="openSentPdf()"
+                  class="p-0 border-0 bg-transparent text-link font-semibold cursor-pointer hover:underline"
+                >
+                  <small>{{ 'projects.detail.sentPdf' | translate }}</small>
+                </button>
+              </dd>
+            }
+          </div>
+        </dl>
+      </section>
+
+      <!-- Cost budgets: only for those who may see cost. -->
+      @if (canViewCost() && totalBudget(); as total) {
+        <section
+          aria-labelledby="budgets-heading"
+          class="bg-dark-blue text-white rounded-[14px] p-5 flex flex-col gap-3"
+        >
+          <p id="budgets-heading" class="m-0 text-primary font-semibold uppercase tracking-wider">
+            <small>{{ 'projects.detail.budgets' | translate }}</small>
+          </p>
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-4">
+            <div class="flex flex-col gap-0.5">
+              <span class="text-sidebar-text">{{ 'projects.detail.equipmentBudget' | translate }}</span>
+              <span class="numeric font-semibold text-h4">{{ p.equipmentBudget | money }}</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="text-sidebar-text">{{ 'projects.detail.serviceBudget' | translate }}</span>
+              <span class="numeric font-semibold text-h4">{{ p.serviceBudget | money }}</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="text-sidebar-text">{{ 'projects.detail.totalBudget' | translate }}</span>
+              <span class="numeric font-semibold text-h4">{{ total | money }}</span>
+            </div>
+          </div>
+          <small class="text-sidebar-text">{{ 'projects.detail.budgetsNote' | translate }}</small>
+        </section>
+      }
+
+      <section
+        aria-labelledby="bom-heading"
+        class="bg-white border border-card-border rounded-[14px] flex flex-col"
+      >
+        <div class="flex flex-wrap justify-between items-center gap-2.5 px-5 pt-4.5 pb-3">
+          <h6 id="bom-heading" class="m-0">
+            {{ 'projects.detail.bom' | translate }}
+            <span class="text-muted font-medium">· {{ p.bom.length }}</span>
+          </h6>
+          <p class="m-0 text-muted"><small>{{ 'projects.detail.bomNote' | translate }}</small></p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-160 border-collapse">
+            <thead>
+              <tr class="text-left text-muted text-[12px] font-bold uppercase tracking-wider">
+                <th class="py-2.5 pl-5 pr-2 border-y border-card-border w-10">#</th>
+                <th class="py-2.5 px-2 border-y border-card-border">{{ 'projects.detail.code' | translate }}</th>
+                <th class="py-2.5 px-2 border-y border-card-border">{{ 'projects.detail.description' | translate }}</th>
+                <th class="py-2.5 px-2 border-y border-card-border text-right">{{ 'projects.detail.quantity' | translate }}</th>
+                <th class="py-2.5 px-2 border-y border-card-border" [class.pr-5]="!canViewCost()">
+                  {{ 'projects.detail.unit' | translate }}
+                </th>
+                @if (canViewCost()) {
+                  <th class="py-2.5 px-2 border-y border-card-border text-right">{{ 'projects.detail.unitCost' | translate }}</th>
+                  <th class="py-2.5 pr-5 pl-2 border-y border-card-border text-right">{{ 'projects.detail.lineCost' | translate }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of p.bom; track line.id; let i = $index) {
+                <tr>
+                  <td class="py-2.5 pl-5 pr-2 border-b border-row-border text-muted numeric">{{ i + 1 }}</td>
+                  <td class="py-2.5 px-2 border-b border-row-border text-muted-strong whitespace-nowrap">{{ line.sku || '—' }}</td>
+                  <td class="py-2.5 px-2 border-b border-row-border">{{ line.description }}</td>
+                  <td class="py-2.5 px-2 border-b border-row-border text-right numeric font-semibold">{{ quantity(line.qtyContracted) }}</td>
+                  <td class="py-2.5 px-2 border-b border-row-border text-muted-strong">{{ line.unitCode }}</td>
+                  @if (canViewCost()) {
+                    <td class="py-2.5 px-2 border-b border-row-border text-right numeric whitespace-nowrap">{{ line.unitCost | money }}</td>
+                    <td class="py-2.5 pr-5 pl-2 border-b border-row-border text-right numeric font-semibold whitespace-nowrap">{{ line.lineCost | money }}</td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="canViewCost() ? 7 : 5" class="px-5 py-8 text-center text-muted">
+                    {{ 'projects.detail.bomEmpty' | translate }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    } @else if (loading()) {
+      <p class="m-0 text-muted">{{ 'common.loading' | translate }}</p>
+    }
+  </main>
+</div>

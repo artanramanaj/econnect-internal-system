@@ -76,6 +76,8 @@ export class QuoteTable {
   readonly filterChange = output<Partial<QuoteFilters>>();
   readonly sortChange = output<QuoteSort>();
   readonly pageChange = output<number>();
+  /** A row's PDF asked for: the parent opens it. */
+  readonly openPdf = output<number>();
 
   private language = inject(LanguageService);
 

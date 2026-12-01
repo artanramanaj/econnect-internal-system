@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { QuoteLineKind, QuoteStatus } from "../generated/prisma/enums.js";
 import { MAX_QUOTE_LINES } from "../constants/quote.constants.js";
+import { SUPPORTED_LANGUAGES } from "../i18n/languages.js";
 import { paginationQuerySchema } from "./pagination.schema.js";
 
 /*
@@ -98,15 +99,54 @@ export const createQuoteSchema = z.strictObject({
 export type CreateQuoteInput = z.infer<typeof createQuoteSchema>;
 
 /**
- * PUT /api/quotes/:id: a save, which creates the next revision. No partnerId —
- * a quote's partner is fixed. `version` is the quote version the editor loaded;
- * a save on top of someone else's newer save is refused.
+ * PUT /api/quotes/:id (save changes, in place) and POST /api/quotes/:id/revisions
+ * (save as a new version). No partnerId — a quote's partner is fixed.
+ * `version` is the quote version the editor loaded; a save on top of someone
+ * else's newer save is refused.
  */
 export const updateQuoteSchema = z.strictObject({
   version: z.number().int().positive(),
   ...header,
 });
 export type UpdateQuoteInput = z.infer<typeof updateQuoteSchema>;
+
+/**
+ * POST /api/quotes/:id/status: the status menu. `version` is the quote version
+ * the editor showed, so a status picked on stale information is refused.
+ * Accepted needs the client's order reference.
+ */
+export const changeStatusSchema = z
+  .strictObject({
+    status: z.enum(QuoteStatus),
+    version: z.number().int().positive(),
+    note: optionalText(1000),
+    clientOrderRef: optionalText(80),
+    // SENT only: the language of the PDF frozen for the client (Albanian by default).
+    language: z.enum(SUPPORTED_LANGUAGES).optional(),
+    // ACCEPTED only: who runs the project the acceptance creates, and by when
+    // the contract must be delivered.
+    pmUserId: z.number().int().positive().optional(),
+    contractDeadline: isoDate.optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (body.status === "ACCEPTED" && !body.clientOrderRef) {
+      ctx.addIssue({ code: "custom", path: ["clientOrderRef"], message: "validation.orderRefRequired" });
+    }
+    if (body.status === "ACCEPTED" && body.pmUserId === undefined) {
+      ctx.addIssue({ code: "custom", path: ["pmUserId"], message: "validation.projectManagerRequired" });
+    }
+    if (body.status === "ACCEPTED" && body.contractDeadline === undefined) {
+      ctx.addIssue({ code: "custom", path: ["contractDeadline"], message: "validation.contractDeadlineRequired" });
+    }
+  });
+export type ChangeStatusInput = z.infer<typeof changeStatusSchema>;
+
+/** POST /api/quotes/:id/project: the project of a quote accepted without one. */
+export const createProjectSchema = z.strictObject({
+  pmUserId: z.number({ message: "validation.projectManagerRequired" }).int().positive(),
+  contractDeadline: isoDate,
+});
+export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 
 export const rejectQuoteSchema = z.strictObject({
   note: z.string().trim().min(2, "validation.rejectionNoteRequired").max(1000),

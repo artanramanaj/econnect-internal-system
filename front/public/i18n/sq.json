@@ -418,7 +418,12 @@
       "versionCount": "{{count}} versione",
       "versionCountOne": "{{count}} version",
       "empty": "Asnjë ofertë nuk përputhet me këta filtra.",
-      "pagesLabel": "Faqet e ofertave"
+      "pagesLabel": "Faqet e ofertave",
+      "actions": "Veprime",
+      "edit": "Ndrysho",
+      "view": "Shiko",
+      "editQuote": "Ndrysho ofertën {{number}}",
+      "viewQuote": "Shiko ofertën {{number}}"
     },
     "editor": {
       "details": "Detajet e ofertës",
@@ -445,7 +450,15 @@
       "numberOnSave": "Numri i ofertës caktohet kur e ruani.",
       "savedBy": "ruajtur nga {{name}}, {{when}}",
       "fixFields": "Ju lutemi korrigjoni fushat e shënuara.",
-      "readOnly": "Kjo ofertë nuk mund të ndryshohet më këtu."
+      "readOnly": "Mund ta shikoni këtë ofertë, por jo ta ndryshoni.",
+      "saveChanges": "Ruaj ndryshimet",
+      "newVersion": "Version i ri",
+      "discard": "Hiq ndryshimet",
+      "draftingVersion": "Po përgatitni versionin {{next}}. Ruajtja e lë versionin {{current}} ashtu siç e mori klienti.",
+      "editedBy": "ndryshuar nga {{name}}, {{when}}",
+      "lockedSent": "I është dërguar klientit, prandaj ky version nuk mund të ndryshohet më. Përdorni “Version i ri” për ta ndryshuar ofertën.",
+      "closed": "Kjo ofertë është mbyllur dhe nuk mund të ndryshohet më.",
+      "orderRef": "Ref. e porosisë {{ref}}"
     },
     "newClient": {
       "open": "Klient i ri",
@@ -525,10 +538,110 @@
       "confirmReject": "Refuzo ofertën",
       "rejectedBy": "Refuzuar nga {{name}}"
     },
+    "statusMenu": {
+      "label": "Ndrysho statusin",
+      "placeholder": "Ndrysho statusin…",
+      "saveFirst": "Ruani ose hiqni ndryshimet përpara se të ndryshoni statusin.",
+      "heading": "Ndrysho statusin në “{{status}}”",
+      "sentLocks": "Pasi dërgohet, ky version kyçet: ndryshimet e mëvonshme shkojnë në një version të ri.",
+      "orderRef": "Referenca e porosisë së klientit",
+      "orderRefRequired": "Shkruani referencën e porosisë së klientit",
+      "note": "Shënim (opsional)",
+      "confirm": "Ndrysho statusin",
+      "pdfLanguage": "Gjuha e PDF-së për klientin",
+      "sentPdf": "PDF-ja krijohet tani, ruhet e pandryshuar përgjithmonë dhe hapet në një skedë të re."
+    },
+    "history": {
+      "heading": "Historiku i statusit",
+      "created": "Krijuar"
+    },
+    "pdf": {
+      "button": "PDF",
+      "language": "Gjuha e PDF-së",
+      "preview": "Parapamje e PDF-së: e shënuar PARAPAMJE derisa oferta të dërgohet",
+      "savedOnly": "PDF-ja tregon shifrat e ruajtura së fundi; ruajini ndryshimet që të përfshihen.",
+      "frozen": "PDF-ja që mori klienti ({{language}}) · SHA-256 {{hash}}",
+      "openFor": "PDF e ofertës {{number}}",
+      "failed": "PDF-ja nuk mund të hapej. Provoni përsëri.",
+      "languages": {
+        "sq": "Shqip",
+        "en": "English"
+      }
+    },
     "versions": {
       "heading": "Versionet",
       "current": "Aktual",
-      "note": "Çdo ruajtje krijon një version të ri; versionet e mëparshme nuk ndryshohen kurrë."
+      "note": "“Ruaj ndryshimet” përditëson versionin aktual derisa oferta të dërgohet; pas kësaj, ndryshimet shkojnë në një version të ri. Versionet e mëparshme nuk ndryshohen kurrë.",
+      "edited": "ndryshuar nga {{name}}, {{when}}",
+      "pdfOf": "PDF e versionit {{version}}"
+    },
+    "project": {
+      "link": "Projekti {{number}}",
+      "acceptCreates": "Pranimi krijon projektin: buxhetet dhe lista e materialeve merren nga ky version.",
+      "missing": "Kjo ofertë u pranua pa projekt. Zgjidhni kush e menaxhon dhe afatin për ta krijuar.",
+      "create": "Krijo projektin",
+      "manager": "Menaxheri i projektit",
+      "chooseManager": "Zgjidhni menaxherin e projektit…",
+      "managerRequired": "Zgjidhni menaxherin e projektit",
+      "deadline": "Afati i kontratës",
+      "deadlineRequired": "Shkruani afatin e kontratës",
+      "deadlinePast": "Afati i kontratës nuk mund të jetë para ditës së sotme"
+    }
+  },
+  "projects": {
+    "title": "Projektet",
+    "status": {
+      "PLANNING": "Në planifikim",
+      "SCHEDULED": "I planifikuar",
+      "IN_PROGRESS": "Në vazhdim",
+      "ON_HOLD": "Në pritje",
+      "COMPLETED": "I përfunduar",
+      "CLOSED": "I mbyllur",
+      "CANCELLED": "I anuluar"
+    },
+    "list": {
+      "subtitle": "Projekti krijohet kur pranohet oferta e tij.",
+      "heading": "Projektet",
+      "search": "Kërko projekte",
+      "searchPlaceholder": "Nr. i projektit, nr. i ofertës, klienti ose emri i projektit",
+      "filterByStatus": "Filtro sipas statusit",
+      "allStatuses": "Të gjitha statuset",
+      "number": "Nr. i projektit",
+      "clientProject": "Klienti · projekti",
+      "manager": "Menaxheri i projektit",
+      "status": "Statusi",
+      "deadline": "Afati i kontratës",
+      "quote": "Oferta",
+      "overdue": "Ka kaluar afati i kontratës",
+      "empty": "Asnjë projekt nuk përputhet.",
+      "emptyNone": "Ende nuk ka projekte. Pranimi i një oferte krijon projektin e saj.",
+      "pagesLabel": "Faqet e projekteve"
+    },
+    "detail": {
+      "details": "Detajet e projektit",
+      "client": "Klienti",
+      "site": "Objekti",
+      "noSite": "Pa objekt",
+      "manager": "Menaxheri i projektit",
+      "deadline": "Afati i kontratës",
+      "orderRef": "Referenca e porosisë së klientit",
+      "acceptedBy": "Pranuar nga {{name}}, {{when}}",
+      "quote": "Oferta",
+      "sentPdf": "PDF-ja e dërguar klientit",
+      "budgets": "Buxhetet (kosto) — të brendshme",
+      "equipmentBudget": "Pajisjet",
+      "serviceBudget": "Shërbimet",
+      "totalBudget": "Gjithsej",
+      "budgetsNote": "Sa i kushtojnë eConnect-it rreshtat e ofertës së pranuar: produktet për pajisjet, shërbimet për shërbimet.",
+      "bom": "Lista e materialeve",
+      "bomNote": "Rreshtat e produkteve të ofertës së pranuar, të kopjuar",
+      "bomEmpty": "Oferta e pranuar nuk ka rreshta produktesh.",
+      "code": "Kodi",
+      "description": "Përshkrimi",
+      "quantity": "Sasia",
+      "unit": "Njësia",
+      "unitCost": "Kostoja për njësi",
+      "lineCost": "Kostoja"
     }
   },
   "units": {

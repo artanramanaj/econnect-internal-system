@@ -25,7 +25,15 @@ export const routes: Routes = [
       },
       {
         path: 'projects',
+        canActivate: [permissionGuard('project.manage')],
         loadComponent: () => import('./features/projects/projects').then((m) => m.Projects),
+      },
+      {
+        // Read-only: a project is created by accepting its quote.
+        path: 'projects/:id',
+        canActivate: [permissionGuard('project.manage')],
+        loadComponent: () =>
+          import('./features/projects/project-detail/project-detail').then((m) => m.ProjectDetail),
       },
       {
         path: 'products',

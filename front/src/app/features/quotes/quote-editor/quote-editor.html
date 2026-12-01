@@ -12,7 +12,68 @@
       </span>
     </nav>
     <div class="flex-1"></div>
+    <!-- The PDF: as sent once the quote was sent, else a preview in the chosen language. -->
+    @if (quote()) {
+      @if (frozenPdf(); as frozen) {
+        <button
+          type="button"
+          (click)="openPdf()"
+          [disabled]="openingPdf()"
+          [title]="
+            'quotes.pdf.frozen'
+              | translate
+                : {
+                    language: ('quotes.pdf.languages.' + (frozen.language ?? 'sq')) | translate,
+                    hash: shortHash(frozen.sha256),
+                  }
+          "
+          class="h-11 px-4 inline-flex items-center gap-2 rounded-[10px] border border-input-border bg-white text-dark-blue font-semibold cursor-pointer hover:bg-table-head disabled:opacity-60"
+        >
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+            <path d="M14 2v6h6" />
+          </svg>
+          {{ 'quotes.pdf.button' | translate }}
+        </button>
+      } @else {
+        <div class="inline-flex items-center h-11 rounded-[10px] border border-input-border bg-white overflow-hidden">
+          <select
+            id="quote-pdf-language"
+            (change)="setPdfLanguage($event)"
+            [attr.aria-label]="'quotes.pdf.language' | translate"
+            class="h-full pl-2 pr-1 border-0 border-r border-input-border bg-white text-light-black font-semibold cursor-pointer focus:outline-none"
+          >
+            <option value="sq" [selected]="pdfLanguage() === 'sq'">SQ</option>
+            <option value="en" [selected]="pdfLanguage() === 'en'">EN</option>
+          </select>
+          <button
+            type="button"
+            (click)="openPdf()"
+            [disabled]="openingPdf()"
+            [title]="(hasChanges() ? 'quotes.pdf.savedOnly' : 'quotes.pdf.preview') | translate"
+            class="h-full px-3.5 inline-flex items-center gap-2 border-0 bg-white text-dark-blue font-semibold cursor-pointer hover:bg-table-head disabled:opacity-60"
+          >
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+              <path d="M14 2v6h6" />
+            </svg>
+            {{ 'quotes.pdf.button' | translate }}
+          </button>
+        </div>
+      }
+    }
     @if (editable()) {
+      @if (drafting()) {
+        <button
+          type="button"
+          (click)="discardNewVersion()"
+          [disabled]="saving()"
+          class="h-11 px-4 rounded-[10px] border border-input-border bg-white text-light-black font-semibold cursor-pointer hover:bg-table-head disabled:opacity-60"
+        >
+          {{ 'quotes.editor.discard' | translate }}
+        </button>
+      }
+      <!-- One button, three saves: a new quote, changes in place, or the next version. -->
       <button
         type="button"
         (click)="save()"
@@ -20,9 +81,24 @@
         class="h-11 px-5 rounded-[10px] border-0 bg-primary text-dark-blue font-bold cursor-pointer hover:brightness-95 disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {{
-          (saving() ? 'common.saving' : quote() ? 'quotes.editor.saveVersion' : 'quotes.editor.save')
-            | translate
+          (saving()
+            ? 'common.saving'
+            : !quote()
+              ? 'quotes.editor.save'
+              : drafting()
+                ? 'quotes.editor.saveVersion'
+                : 'quotes.editor.saveChanges'
+          ) | translate
         }}
+      </button>
+    } @else if (quote()?.actions?.newVersion) {
+      <button
+        type="button"
+        (click)="startNewVersion()"
+        [disabled]="saving() || loading()"
+        class="h-11 px-5 rounded-[10px] border-0 bg-primary text-dark-blue font-bold cursor-pointer hover:brightness-95 disabled:opacity-60 disabled:cursor-not-allowed"
+      >
+        {{ 'quotes.editor.newVersion' | translate }}
       </button>
     }
   </header>
@@ -37,18 +113,136 @@
         >
           <small>{{ ('quotes.status.' + current.status) | translate }}</small>
         </span>
+        <!-- The status menu: an action, so it always reads "Change status…". -->
+        @if (current.actions.statuses.length && !drafting()) {
+          <select
+            id="quote-status-menu"
+            (change)="pickStatus($event)"
+            [disabled]="hasChanges() || saving()"
+            [attr.aria-label]="'quotes.statusMenu.label' | translate"
+            [title]="(hasChanges() ? 'quotes.statusMenu.saveFirst' : 'quotes.statusMenu.label') | translate"
+            class="h-8 px-2 rounded-lg border border-input-border bg-white text-light-black font-semibold cursor-pointer focus:outline-none focus:border-primary disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <option value="">{{ 'quotes.statusMenu.placeholder' | translate }}</option>
+            @for (target of current.actions.statuses; track target) {
+              <option [value]="target">{{ ('quotes.status.' + target) | translate }}</option>
+            }
+          </select>
+        }
         <span class="text-muted">
           {{ 'quotes.list.version' | translate: { version: current.revision.version } }} ·
-          {{ 'quotes.editor.savedBy' | translate: { name: current.revision.createdBy.name, when: when(current.revision.createdAt) } }}
+          @if (current.revision.updatedBy; as editor) {
+            {{ 'quotes.editor.editedBy' | translate: { name: editor.name, when: when(current.revision.updatedAt!) } }}
+          } @else {
+            {{ 'quotes.editor.savedBy' | translate: { name: current.revision.createdBy.name, when: when(current.revision.createdAt) } }}
+          }
+          @if (current.revision.clientOrderRef; as ref) {
+            · {{ 'quotes.editor.orderRef' | translate: { ref } }}
+          }
         </span>
+        @if (current.project; as project) {
+          <a
+            [routerLink]="['/projects', project.id]"
+            class="inline-flex items-center h-6.5 px-2.5 rounded-full bg-yes-bg text-yes-fg font-semibold no-underline hover:underline"
+          >
+            <small>{{ 'quotes.project.link' | translate: { number: project.projectNumber } }}</small>
+          </a>
+        }
       } @else {
         <h1 class="m-0">{{ 'quotes.new' | translate }}</h1>
         <span class="text-muted">{{ 'quotes.editor.numberOnSave' | translate }}</span>
       }
     </div>
 
+    @if (quote(); as current) {
+      @if (current.actions.statuses.length && hasChanges() && !drafting()) {
+        <p class="m-0 -mt-2 text-muted"><small>{{ 'quotes.statusMenu.saveFirst' | translate }}</small></p>
+      }
+    }
+
     @if (error(); as message) {
       <app-error-message variant="banner" [message]="message" [details]="issueMessages()" />
+    }
+
+    <!-- The picked status, waiting for its confirmation. -->
+    @if (statusTarget(); as target) {
+      <section
+        aria-labelledby="status-change-heading"
+        class="rounded-[14px] border border-card-border bg-white p-4 flex flex-col gap-3"
+      >
+        <p id="status-change-heading" class="m-0 font-semibold">
+          {{ 'quotes.statusMenu.heading' | translate: { status: (('quotes.status.' + target) | translate) } }}
+        </p>
+        @if (target === 'SENT') {
+          <small class="text-muted-strong">{{ 'quotes.statusMenu.sentLocks' | translate }}</small>
+          <div class="flex flex-col gap-1.5 max-w-md">
+            <label for="status-pdf-language">{{ 'quotes.statusMenu.pdfLanguage' | translate }}</label>
+            <select
+              id="status-pdf-language"
+              [formControl]="sentLanguage"
+              class="h-10.5 px-2 rounded-[9px] border border-input-border bg-white focus:outline-none focus:border-primary"
+            >
+              <option value="sq">{{ 'quotes.pdf.languages.sq' | translate }}</option>
+              <option value="en">{{ 'quotes.pdf.languages.en' | translate }}</option>
+            </select>
+            <small class="text-muted">{{ 'quotes.statusMenu.sentPdf' | translate }}</small>
+          </div>
+        }
+        @if (target === 'ACCEPTED') {
+          <div class="flex flex-col gap-1.5 max-w-md">
+            <label for="status-order-ref">{{ 'quotes.statusMenu.orderRef' | translate }}</label>
+            <input
+              id="status-order-ref"
+              [formControl]="orderRef"
+              maxlength="80"
+              (input)="orderRefMissing.set(false)"
+              class="h-10.5 px-3 rounded-[9px] border border-input-border bg-white focus:outline-none focus:border-primary"
+              [class.border-danger]="orderRefMissing()"
+            />
+            @if (orderRefMissing()) {
+              <app-error-message [message]="'quotes.statusMenu.orderRefRequired' | translate" />
+            }
+          </div>
+          <!-- Accepting creates the project: who runs it, and by when. -->
+          <small class="text-muted-strong">{{ 'quotes.project.acceptCreates' | translate }}</small>
+          <ng-container [ngTemplateOutlet]="projectFields" />
+        }
+        <div class="flex flex-col gap-1.5">
+          <label for="status-note">{{ 'quotes.statusMenu.note' | translate }}</label>
+          <textarea
+            id="status-note"
+            rows="2"
+            [formControl]="statusNote"
+            maxlength="1000"
+            class="p-2.5 rounded-[9px] border border-input-border bg-white text-light-black focus:outline-none focus:border-primary"
+          ></textarea>
+        </div>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            (click)="confirmStatus()"
+            [disabled]="saving()"
+            class="h-10 px-4 rounded-[9px] border-0 bg-dark-blue text-white font-semibold cursor-pointer hover:brightness-110 disabled:opacity-60"
+          >
+            {{ 'quotes.statusMenu.confirm' | translate }}
+          </button>
+          <button
+            type="button"
+            (click)="cancelStatus()"
+            class="h-10 px-4 rounded-[9px] border border-input-border bg-white text-light-black cursor-pointer"
+          >
+            {{ 'common.cancel' | translate }}
+          </button>
+        </div>
+      </section>
+    }
+
+    @if (drafting()) {
+      <p class="m-0 px-3 py-2.5 rounded-[10px] bg-pill-bg text-pill-fg">
+        <small>
+          {{ 'quotes.editor.draftingVersion' | translate: { next: nextVersion(), current: quote()?.revision?.version } }}
+        </small>
+      </p>
     }
 
     @if (quote(); as current) {
@@ -128,12 +322,80 @@
         </section>
       }
 
-      @if (!editable()) {
+      @if (readOnlyReason(); as reason) {
         <p class="m-0 px-3 py-2.5 rounded-[10px] bg-white border border-card-border text-muted-strong">
-          <small>{{ 'quotes.editor.readOnly' | translate }}</small>
+          <small>{{ reason | translate }}</small>
         </p>
       }
+
+      <!-- Accepted before projects existed: its project is created here. -->
+      @if (current.actions.createProject) {
+        <section
+          aria-labelledby="create-project-heading"
+          class="rounded-[14px] border border-grp-tl-fg/30 bg-grp-tl-bg p-4 flex flex-col gap-3"
+        >
+          <p id="create-project-heading" class="m-0 font-semibold text-grp-tl-fg">
+            {{ 'quotes.project.missing' | translate }}
+          </p>
+          <ng-container [ngTemplateOutlet]="projectFields" />
+          <div>
+            <button
+              type="button"
+              (click)="createProject()"
+              [disabled]="saving()"
+              class="h-10 px-4 rounded-[9px] border-0 bg-dark-blue text-white font-semibold cursor-pointer hover:brightness-110 disabled:opacity-60"
+            >
+              {{ 'quotes.project.create' | translate }}
+            </button>
+          </div>
+        </section>
+      }
     }
+
+    <!-- The project manager and the contract deadline: asked when accepting,
+         and when creating the project of a quote accepted without one. -->
+    <ng-template #projectFields>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 max-w-2xl">
+        <div class="flex flex-col gap-1.5 min-w-0">
+          <label for="project-manager">{{ 'quotes.project.manager' | translate }}</label>
+          <select
+            id="project-manager"
+            [formControl]="projectManager"
+            (change)="managerMissing.set(false)"
+            class="h-10.5 px-2 rounded-[9px] border border-input-border bg-white text-light-black focus:outline-none focus:border-primary"
+            [class.border-danger]="managerMissing()"
+          >
+            <option value="">{{ 'quotes.project.chooseManager' | translate }}</option>
+            <!-- [selected] per option: the managers can arrive after the pick. -->
+            @for (manager of options().projectManagers; track manager.id) {
+              <option [value]="manager.id" [selected]="projectManager.value === '' + manager.id">
+                {{ manager.name }}
+              </option>
+            }
+          </select>
+          @if (managerMissing()) {
+            <app-error-message [message]="'quotes.project.managerRequired' | translate" />
+          }
+        </div>
+        <div class="flex flex-col gap-1.5 min-w-0">
+          <label for="project-deadline">{{ 'quotes.project.deadline' | translate }}</label>
+          <input
+            id="project-deadline"
+            type="date"
+            [formControl]="contractDeadline"
+            [min]="today()"
+            (input)="deadlineProblem.set(null)"
+            class="h-10.5 px-2.5 rounded-[9px] border border-input-border bg-white text-light-black focus:outline-none focus:border-primary"
+            [class.border-danger]="deadlineProblem() !== null"
+          />
+          @if (deadlineProblem(); as problem) {
+            <app-error-message
+              [message]="(problem === 'past' ? 'quotes.project.deadlinePast' : 'quotes.project.deadlineRequired') | translate"
+            />
+          }
+        </div>
+      </div>
+    </ng-template>
 
     <!-- A div, not a <form>: the client picker holds its own small form, and
          forms must not nest. Saving is the header button; Enter in a field
@@ -273,6 +535,11 @@
               <span class="w-16 font-semibold numeric">{{ revision.version }}</span>
               <span class="flex-[1_1_220px] text-muted-strong">
                 {{ revision.createdBy.name }} · {{ when(revision.createdAt) }}
+                @if (revision.updatedBy; as editor) {
+                  <small class="text-muted">
+                    · {{ 'quotes.versions.edited' | translate: { name: editor.name, when: when(revision.updatedAt!) } }}
+                  </small>
+                }
               </span>
               <span class="numeric font-semibold">{{ revision.subtotal | money }}</span>
               @if (revision.overallMarkupPct !== undefined) {
@@ -296,10 +563,61 @@
                   </small>
                 }
               </span>
+              <!-- The PDF the client received for this version, if it was sent. -->
+              <span class="w-14 text-right">
+                @if (revision.pdf; as pdf) {
+                  <button
+                    type="button"
+                    (click)="openRevisionPdf(revision)"
+                    [disabled]="openingPdf()"
+                    [attr.aria-label]="'quotes.versions.pdfOf' | translate: { version: revision.version }"
+                    [title]="'SHA-256 ' + shortHash(pdf.sha256)"
+                    class="p-0 border-0 bg-transparent text-link font-semibold cursor-pointer hover:underline disabled:opacity-60"
+                  >
+                    <small>{{ 'quotes.pdf.button' | translate }}</small>
+                  </button>
+                }
+              </span>
             </li>
           }
         </ul>
         <small class="text-muted">{{ 'quotes.versions.note' | translate }}</small>
+      </section>
+    }
+
+    <!-- Every status the quote has been in: kept when a new version replaces it. -->
+    @if (quote()?.history?.length) {
+      <section
+        aria-labelledby="history-heading"
+        class="bg-white border border-card-border rounded-[14px] p-5 flex flex-col gap-3"
+      >
+        <h6 id="history-heading" class="m-0">
+          {{ 'quotes.history.heading' | translate }}
+          <span class="text-muted font-medium">· {{ quote()!.history.length }}</span>
+        </h6>
+        <ul class="m-0 p-0 list-none flex flex-col">
+          @for (entry of quote()!.history; track entry.id) {
+            <li class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2.5 border-t border-row-border">
+              <span class="w-44 text-muted-strong numeric">{{ when(entry.changedAt) }}</span>
+              <span class="flex-[1_1_260px] flex flex-col gap-0.5">
+                <span>
+                  @if (entry.fromStatus; as from) {
+                    {{ ('quotes.status.' + from) | translate }} →
+                  } @else {
+                    {{ 'quotes.history.created' | translate }} ·
+                  }
+                  <span class="font-semibold">{{ ('quotes.status.' + entry.toStatus) | translate }}</span>
+                  <small class="text-muted">
+                    · {{ 'quotes.list.version' | translate: { version: entry.version } }} · {{ entry.changedBy.name }}
+                  </small>
+                </span>
+                @if (entry.note) {
+                  <small class="text-muted-strong">“{{ entry.note }}”</small>
+                }
+              </span>
+            </li>
+          }
+        </ul>
       </section>
     }
   </main>

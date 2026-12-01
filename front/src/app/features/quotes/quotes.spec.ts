@@ -23,6 +23,7 @@ const ROW: QuoteRow = {
   subtotal: '1320.00',
   grandTotal: '1557.60',
   approvalStatus: 'NOT_REQUIRED',
+  editable: true,
   overallMarkupPct: '34.1463',
 };
 
@@ -31,9 +32,9 @@ const OPTIONS: QuoteOptions = {
   units: [{ code: 'pcs', name: 'Pieces' }],
   vatRates: [{ code: 'STANDARD', name: 'Standard rate', rate: '18.00' }],
   minMarkupPct: '10.00',
-  editableStatuses: ['DRAFT', 'PENDING_APPROVAL', 'READY_TO_SEND'],
   canViewCost: true,
   canApprove: false,
+  projectManagers: [],
 };
 
 const USER = {

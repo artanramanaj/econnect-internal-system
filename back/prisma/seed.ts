@@ -9,8 +9,11 @@ import {
   DEFAULT_VAT_RATES,
 } from "../constants/catalog.constants.js";
 import {
+  COMPANY_PLACEHOLDERS,
+  COMPANY_SETTINGS,
   DEFAULT_MIN_MARKUP_PCT,
   PARTNER_SEQUENCE,
+  PROJECT_SEQUENCE,
   QUOTE_SEQUENCE,
   SETTING_MIN_MARKUP_PCT,
 } from "../constants/quote.constants.js";
@@ -80,6 +83,7 @@ async function main() {
   const year = new Date().getFullYear();
   for (const sequence of [
     { docType: QUOTE_SEQUENCE.docType, year, prefix: QUOTE_SEQUENCE.prefix },
+    { docType: PROJECT_SEQUENCE.docType, year, prefix: PROJECT_SEQUENCE.prefix },
     {
       docType: PARTNER_SEQUENCE.docType,
       year: PARTNER_SEQUENCE.year,
@@ -97,6 +101,15 @@ async function main() {
     update: {},
     create: { key: SETTING_MIN_MARKUP_PCT, value: DEFAULT_MIN_MARKUP_PCT },
   });
+  // eConnect's details for the quote PDF: placeholders until someone sets the
+  // real ones (npm run setting), which the empty `update` never overwrites.
+  for (const [field, key] of Object.entries(COMPANY_SETTINGS)) {
+    await prisma.appSetting.upsert({
+      where: { key },
+      update: {},
+      create: { key, value: COMPANY_PLACEHOLDERS[field as keyof typeof COMPANY_SETTINGS] },
+    });
+  }
 
   console.log("Seeding roles...");
   for (const role of ROLES) {

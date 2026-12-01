@@ -3,8 +3,11 @@
 // Structural rules (see CLAUDE.md, "Business flow"):
 //  - Lines belong to a REVISION, never to a quote. A quote always has at least
 //    one revision (1.0), created in the same transaction as the quote.
-//  - Saving an edit creates the next revision; earlier ones are never changed.
-//    Exactly one revision per quote has isCurrent = true.
+//  - "Save changes" edits the current revision in place while the quote is
+//    DRAFT, PENDING_APPROVAL or READY_TO_SEND. Marking it SENT locks the
+//    revision; changes then go into a new revision (1.0 -> 1.1). Earlier
+//    revisions are never changed. Exactly one per quote has isCurrent = true.
+//  - Every status change is recorded in quote_status_changes.
 //  - A line COPIES sku, description, unit cost and VAT rate when it is created,
 //    so later catalogue or VAT changes cannot alter a saved quote.
 //  - Money is Decimal end to end: unit prices 4 decimals, totals 2, half-up.
@@ -53,10 +56,12 @@ model Quote {
   createdAt    DateTime    @default(now()) @map("created_at")
   updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at")
 
-  partner   Partner         @relation(fields: [partnerId], references: [id], onDelete: Restrict)
-  site      Site?           @relation(fields: [siteId], references: [id], onDelete: Restrict)
-  createdBy User            @relation("QuoteAuthor", fields: [createdById], references: [id])
-  revisions QuoteRevision[]
+  partner       Partner             @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  site          Site?               @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  createdBy     User                @relation("QuoteAuthor", fields: [createdById], references: [id])
+  revisions     QuoteRevision[]
+  statusChanges QuoteStatusChange[]
+  project       Project?
 
   @@index([partnerId])
   @@index([status])
@@ -87,20 +92,34 @@ model QuoteRevision {
 
   sentAt DateTime? @map("sent_at")
 
+  // The PDF the client received: generated once when the quote is marked
+  // SENT, stored under uploads/quotes and never regenerated. The SHA-256 of
+  // the stored bytes proves later what was sent. Null until then.
+  pdfFile        String?   @map("pdf_file") @db.VarChar(255)
+  pdfSha256      String?   @map("pdf_sha256") @db.Char(64)
+  pdfLanguage    String?   @map("pdf_language") @db.VarChar(5)
+  pdfGeneratedAt DateTime? @map("pdf_generated_at")
+
   acceptedAt     DateTime? @map("accepted_at")
   acceptedById   Int?      @map("accepted_by_id")
   clientOrderRef String?   @map("client_order_ref") @db.VarChar(80)
 
-  // The approval rule looks at this, not the quote's author. Below the
-  // threshold, a saver holding quote.approve approves their own revision on
-  // save (approvedById = createdById); anyone else's waits for an approver.
-  createdById Int      @map("created_by_id")
-  createdAt   DateTime @default(now()) @map("created_at")
+  // The approval rule looks at whoever saved the figures last: the last
+  // in-place editor, else the creator. Below the threshold, a saver holding
+  // quote.approve approves on save; anyone else's save waits for an approver.
+  createdById Int       @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedById Int?      @map("updated_by_id") // last in-place edit
+  updatedAt   DateTime? @map("updated_at")
 
-  quote      Quote       @relation(fields: [quoteId], references: [id], onDelete: Cascade)
-  createdBy  User        @relation("RevisionAuthor", fields: [createdById], references: [id])
-  approvedBy User?       @relation("RevisionApprover", fields: [approvedById], references: [id])
-  lines      QuoteLine[]
+  quote         Quote               @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  createdBy     User                @relation("RevisionAuthor", fields: [createdById], references: [id])
+  updatedBy     User?               @relation("RevisionEditor", fields: [updatedById], references: [id])
+  approvedBy    User?               @relation("RevisionApprover", fields: [approvedById], references: [id])
+  acceptedBy    User?               @relation("RevisionAcceptor", fields: [acceptedById], references: [id])
+  lines         QuoteLine[]
+  statusChanges QuoteStatusChange[]
+  project       Project?            @relation("AcceptedRevision")
 
   @@unique([quoteId, revisionMajor, revisionMinor])
   @@index([quoteId, isCurrent])
@@ -133,8 +152,31 @@ model QuoteLine {
   // SetNull: the line keeps its copied sku and description, so deleting a
   // catalogue item never breaks a saved quote.
   item     Item?         @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  bomItems BomItem[]
 
   @@index([revisionId, sortOrder])
   @@index([itemId])
   @@map("quote_lines")
+}
+
+// Every status a quote has been in, with who moved it and why. Kept because a
+// new revision replaces the quote's status: "1.0 was declined, price too
+// high" would otherwise be lost.
+model QuoteStatusChange {
+  id          Int          @id @default(autoincrement())
+  quoteId     Int          @map("quote_id")
+  revisionId  Int          @map("revision_id") // the current revision at the time
+  fromStatus  QuoteStatus? @map("from_status") // null when the quote was created
+  toStatus    QuoteStatus  @map("to_status")
+  note        String?      @db.VarChar(1000)
+  changedById Int          @map("changed_by_id")
+  changedAt   DateTime     @default(now()) @map("changed_at")
+
+  quote     Quote         @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  revision  QuoteRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  changedBy User          @relation(fields: [changedById], references: [id])
+
+  @@index([quoteId, changedAt])
+  @@index([revisionId])
+  @@map("quote_status_changes")
 }

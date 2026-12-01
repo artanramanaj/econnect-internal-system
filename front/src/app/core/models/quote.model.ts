@@ -61,6 +61,8 @@ export interface QuoteRow {
   subtotal: string | null;
   grandTotal: string | null;
   approvalStatus: ApprovalStatus | null;
+  /** Whether this user can still change it (edit, new version or status): Edit, else View. */
+  editable: boolean;
   /** Absent — not null — unless the user holds quote.view_cost. */
   overallMarkupPct?: string | null;
 }
@@ -101,6 +103,17 @@ export interface VatBand {
   vat: string;
 }
 
+/** The languages a quote PDF can be printed in. */
+export type PdfLanguage = 'sq' | 'en';
+
+/** The PDF a client received: stored once when the version was sent. */
+export interface FrozenPdf {
+  language: PdfLanguage | null;
+  /** Of the stored bytes: proves later what was sent. */
+  sha256: string;
+  generatedAt: string;
+}
+
 /** One revision without its lines, as the versions list shows it. */
 export interface RevisionHead {
   id: number;
@@ -117,10 +130,45 @@ export interface RevisionHead {
   approvedBy: Person | null;
   approvedAt: string | null;
   rejectionNote: string | null;
+  sentAt: string | null;
+  acceptedBy: Person | null;
+  acceptedAt: string | null;
+  /** The client's order reference, typed when the quote was accepted. */
+  clientOrderRef: string | null;
+  /** The PDF frozen when this version was sent; null until then. */
+  pdf: FrozenPdf | null;
   createdBy: Person;
   createdAt: string;
+  /** The last in-place edit ("Save changes"), if any. */
+  updatedBy: Person | null;
+  updatedAt: string | null;
   totalCost?: string;
   overallMarkupPct?: string | null;
+}
+
+/** What the signed-in user may do with one quote, decided by the server. */
+export interface QuoteActions {
+  /** Save changes in place (until the quote is sent). */
+  edit: boolean;
+  /** Save as a new version (once the client has the offer). */
+  newVersion: boolean;
+  /** The targets of the status menu. */
+  statuses: QuoteStatus[];
+  /** Create the project of a quote that was accepted without one. */
+  createProject: boolean;
+}
+
+/** One entry of a quote's status history. */
+export interface StatusChange {
+  id: number;
+  /** The revision current at the time: "1.0". */
+  version: string;
+  /** null when the quote was created. */
+  fromStatus: QuoteStatus | null;
+  toStatus: QuoteStatus;
+  note: string | null;
+  changedBy: Person;
+  changedAt: string;
 }
 
 export interface QuoteRevision extends RevisionHead {
@@ -147,6 +195,11 @@ export interface QuoteDetail {
   site: { id: number; name: string } | null;
   createdBy: Person;
   revisionCount: number;
+  /** The project created when the quote was accepted; null until then. */
+  project: { id: number; projectNumber: string } | null;
+  actions: QuoteActions;
+  /** Newest first. */
+  history: StatusChange[];
   revision: QuoteRevision;
 }
 
@@ -174,17 +227,18 @@ export interface QuoteOptions {
   vatRates: VatRateOption[];
   /** Overall markup (percent) below which a quote needs approval: "10.00". */
   minMarkupPct: string;
-  editableStatuses: QuoteStatus[];
   canViewCost: boolean;
   canApprove: boolean;
+  /** Who can be given the project on acceptance; empty unless the user may accept. */
+  projectManagers: Person[];
 }
 
 export const EMPTY_QUOTE_OPTIONS: QuoteOptions = {
+  projectManagers: [],
   authors: [],
   units: [],
   vatRates: [],
   minMarkupPct: '10.00',
-  editableStatuses: [],
   canViewCost: false,
   canApprove: false,
 };
@@ -235,9 +289,31 @@ export interface CreateQuoteRequest extends QuoteHeaderInput {
   partnerId: number;
 }
 
-/** A save of an existing quote, which creates the next revision. */
+/** A save of an existing quote: in place, or as a new version. */
 export interface UpdateQuoteRequest extends QuoteHeaderInput {
   version: number;
+}
+
+/** The status menu. */
+export interface ChangeStatusRequest {
+  status: QuoteStatus;
+  /** The quote version on screen; refused when stale. */
+  version: number;
+  note?: string;
+  /** Required for ACCEPTED. */
+  clientOrderRef?: string;
+  /** SENT only: the language of the PDF frozen for the client (Albanian if left out). */
+  language?: PdfLanguage;
+  /** Required for ACCEPTED: who runs the project the acceptance creates. */
+  pmUserId?: number;
+  /** Required for ACCEPTED: "2026-12-31". */
+  contractDeadline?: string;
+}
+
+/** The project of a quote that was accepted without one. */
+export interface CreateProjectRequest {
+  pmUserId: number;
+  contractDeadline: string;
 }
 
 export type QuoteSortField = 'createdAt' | 'quoteNumber' | 'title' | 'status';

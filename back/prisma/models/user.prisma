@@ -17,9 +17,13 @@ model User {
   roles         UserRole[]
   refreshTokens RefreshToken[]
 
-  quotes            Quote[]         @relation("QuoteAuthor")
-  quoteRevisions    QuoteRevision[] @relation("RevisionAuthor")
-  approvedRevisions QuoteRevision[] @relation("RevisionApprover")
+  quotes             Quote[]             @relation("QuoteAuthor")
+  quoteRevisions     QuoteRevision[]     @relation("RevisionAuthor")
+  approvedRevisions  QuoteRevision[]     @relation("RevisionApprover")
+  editedRevisions    QuoteRevision[]     @relation("RevisionEditor")
+  acceptedRevisions  QuoteRevision[]     @relation("RevisionAcceptor")
+  quoteStatusChanges QuoteStatusChange[]
+  managedProjects    Project[]           @relation("ProjectPM")
 
   @@map("users")
 }

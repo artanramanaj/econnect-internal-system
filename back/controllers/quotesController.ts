@@ -1,23 +1,39 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { StatusCodes } from "http-status-codes";
+import { create as contentDisposition } from "content-disposition";
 import { Decimal } from "decimal.js";
 import { prisma } from "../lib/prisma.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { QuoteStatus } from "../generated/prisma/enums.js";
 import { customError } from "../middlewares/errorHandler.js";
-import { hasPermission } from "../services/permissionService.js";
 import {
   approveQuote,
+  changeStatus,
+  createMissingProject,
   createQuote,
+  editQuote,
+  quoteRightsOf,
   rejectQuote,
-  saveRevision,
+  saveNewVersion,
+  type QuoteRights,
   type SaveOutcome,
 } from "../services/quoteService.js";
 import { totalise } from "../services/quotePricing.js";
-import { EDITABLE_STATUSES } from "../services/quoteStatus.js";
-import { getMinMarkupPct } from "../services/settingsService.js";
+import { listProjectManagers } from "../services/projectService.js";
+import { quoteActions } from "../services/quoteStatus.js";
+import { getCompanyDetails, getMinMarkupPct } from "../services/settingsService.js";
+import {
+  buildQuoteDocument,
+  freezeSentRevision,
+  loadPdfData,
+  renderPdf,
+} from "../services/quotePdf.js";
+import { QUOTE_PDFS_DIR } from "../utils/quotePdfStorage.js";
+import { isLanguage, type Language } from "../i18n/languages.js";
 import {
   quoteQuerySchema,
+  type ChangeStatusInput,
+  type CreateProjectInput,
   type CreateQuoteInput,
   type RejectQuoteInput,
   type UpdateQuoteInput,
@@ -94,10 +110,32 @@ const revisionHeadSelect = {
   approvalStatus: true,
   approvedAt: true,
   rejectionNote: true,
+  sentAt: true,
+  acceptedAt: true,
+  clientOrderRef: true,
+  pdfSha256: true,
+  pdfLanguage: true,
+  pdfGeneratedAt: true,
   createdAt: true,
+  updatedAt: true,
   createdBy: { select: userSelect },
+  updatedBy: { select: userSelect },
   approvedBy: { select: userSelect },
+  acceptedBy: { select: userSelect },
 } as const satisfies Prisma.QuoteRevisionSelect;
+
+/** How much status history the editor shows. */
+const HISTORY_LIMIT = 50;
+
+const historySelect = {
+  id: true,
+  fromStatus: true,
+  toStatus: true,
+  note: true,
+  changedAt: true,
+  changedBy: { select: userSelect },
+  revision: { select: { revisionMajor: true, revisionMinor: true } },
+} as const satisfies Prisma.QuoteStatusChangeSelect;
 
 const detailSelect = {
   id: true,
@@ -115,9 +153,15 @@ const detailSelect = {
   site: { select: { id: true, name: true } },
   createdBy: { select: userSelect },
   _count: { select: { revisions: true } },
+  project: { select: { id: true, projectNumber: true } },
   revisions: {
     where: { isCurrent: true },
     select: { ...revisionHeadSelect, lines: { select: lineSelect, orderBy: { sortOrder: "asc" } } },
+  },
+  statusChanges: {
+    select: historySelect,
+    orderBy: [{ changedAt: "desc" }, { id: "desc" }],
+    take: HISTORY_LIMIT,
   },
 } as const satisfies Prisma.QuoteSelect;
 
@@ -131,6 +175,7 @@ const listSelect = {
   partner: { select: partnerSelect },
   createdBy: { select: userSelect },
   _count: { select: { revisions: true } },
+  project: { select: { id: true, projectNumber: true } },
   revisions: {
     where: { isCurrent: true },
     select: {
@@ -140,6 +185,7 @@ const listSelect = {
       grandTotal: true,
       overallMarkupPct: true,
       approvalStatus: true,
+      isLocked: true,
     },
   },
 } as const satisfies Prisma.QuoteSelect;
@@ -149,9 +195,13 @@ type LineRow = Prisma.QuoteLineGetPayload<{ select: typeof lineSelect }>;
 type DetailRow = Prisma.QuoteGetPayload<{ select: typeof detailSelect }>;
 type ListRow = Prisma.QuoteGetPayload<{ select: typeof listSelect }>;
 
-/** Who may see cost, markup and the internal totals. Decided here, never by the client. */
-function canViewCost(userId: number): Promise<boolean> {
-  return hasPermission(userId, "quote.view_cost");
+/**
+ * Who is looking: cost, markup and the internal totals need quote.view_cost;
+ * the actions (edit, new version, status menu) depend on the other rights.
+ * Decided here, never by the client.
+ */
+function viewerOf(userId: number): Promise<QuoteRights> {
+  return quoteRightsOf(userId);
 }
 
 /** "1.2" */
@@ -197,8 +247,20 @@ function toRevisionHead(row: RevisionHeadRow, withCost: boolean) {
     approvedBy: row.approvedBy ? toPerson(row.approvedBy) : null,
     approvedAt: row.approvedAt,
     rejectionNote: row.rejectionNote,
+    sentAt: row.sentAt,
+    acceptedBy: row.acceptedBy ? toPerson(row.acceptedBy) : null,
+    acceptedAt: row.acceptedAt,
+    clientOrderRef: row.clientOrderRef,
+    // The PDF frozen when the version was sent: what the client received.
+    pdf:
+      row.pdfSha256 === null
+        ? null
+        : { language: row.pdfLanguage, sha256: row.pdfSha256, generatedAt: row.pdfGeneratedAt },
     createdBy: toPerson(row.createdBy),
     createdAt: row.createdAt,
+    // The last in-place edit, if any.
+    updatedBy: row.updatedBy ? toPerson(row.updatedBy) : null,
+    updatedAt: row.updatedAt,
   };
   return withCost
     ? {
@@ -209,8 +271,9 @@ function toRevisionHead(row: RevisionHeadRow, withCost: boolean) {
     : base;
 }
 
-function toDetail(row: DetailRow, withCost: boolean) {
-  const { revisions, _count, validUntil, partner, createdBy, ...quote } = row;
+function toDetail(row: DetailRow, viewer: QuoteRights) {
+  const withCost = viewer.mayViewCost;
+  const { revisions, _count, validUntil, partner, createdBy, statusChanges, project, ...quote } = row;
   const current = revisions[0];
   if (!current) {
     throw new Error(`quote ${row.id} has no current revision`);
@@ -232,6 +295,27 @@ function toDetail(row: DetailRow, withCost: boolean) {
     partner,
     createdBy: toPerson(createdBy),
     revisionCount: _count.revisions,
+    // What this viewer may do with it: the editor's buttons and status menu.
+    actions: quoteActions(
+      {
+        status: quote.status,
+        isLocked: head.isLocked,
+        approvalStatus: head.approvalStatus,
+        hasProject: project !== null,
+      },
+      viewer,
+    ),
+    // The project the acceptance created; null until then.
+    project,
+    history: statusChanges.map((change) => ({
+      id: change.id,
+      version: versionLabel(change.revision),
+      fromStatus: change.fromStatus,
+      toStatus: change.toStatus,
+      note: change.note,
+      changedBy: toPerson(change.changedBy),
+      changedAt: change.changedAt,
+    })),
     revision: {
       ...toRevisionHead(head, withCost),
       vatBreakdown: vatBreakdown.map((band) => ({
@@ -244,8 +328,19 @@ function toDetail(row: DetailRow, withCost: boolean) {
   };
 }
 
-function toListRow(row: ListRow, withCost: boolean) {
+function toListRow(row: ListRow, viewer: QuoteRights) {
   const current = row.revisions[0];
+  const actions = current
+    ? quoteActions(
+        {
+          status: row.status,
+          isLocked: current.isLocked,
+          approvalStatus: current.approvalStatus,
+          hasProject: row.project !== null,
+        },
+        viewer,
+      )
+    : null;
   const base = {
     id: row.id,
     quoteNumber: row.quoteNumber,
@@ -260,8 +355,10 @@ function toListRow(row: ListRow, withCost: boolean) {
     subtotal: current ? current.subtotal.toFixed(2) : null,
     grandTotal: current ? current.grandTotal.toFixed(2) : null,
     approvalStatus: current?.approvalStatus ?? null,
+    // Anything this viewer can still change: the list shows Edit, else View.
+    editable: actions !== null && (actions.edit || actions.newVersion || actions.statuses.length > 0),
   };
-  return withCost
+  return viewer.mayViewCost
     ? {
         ...base,
         overallMarkupPct:
@@ -278,12 +375,12 @@ function parseId(raw: string): number {
   return id;
 }
 
-async function loadDetail(id: number, withCost: boolean) {
+async function loadDetail(id: number, viewer: QuoteRights) {
   const row = await prisma.quote.findUnique({ where: { id }, select: detailSelect });
   if (!row) {
     throw new customError("quotes.notFound", StatusCodes.NOT_FOUND);
   }
-  return toDetail(row, withCost);
+  return toDetail(row, viewer);
 }
 
 /** The list. `q` matches the quote number, the title or the partner's name. */
@@ -346,12 +443,12 @@ export async function getQuotes(req: Request, res: Response) {
     statusCounts.ALL! += group._count._all;
   }
 
-  const withCost = await canViewCost(actorId(req));
+  const viewer = await viewerOf(actorId(req));
 
   res.status(StatusCodes.OK).json({
-    quotes: rows.map((row) => toListRow(row, withCost)),
+    quotes: rows.map((row) => toListRow(row, viewer)),
     statusCounts,
-    canViewCost: withCost,
+    canViewCost: viewer.mayViewCost,
     meta,
   });
 }
@@ -359,11 +456,11 @@ export async function getQuotes(req: Request, res: Response) {
 /**
  * Everything the list filters and the editor offer: the people who have
  * written quotes, the units, the VAT rates in force today, and the approval
- * threshold the editor warns against.
+ * threshold the editor warns against. What may be done with one quote comes
+ * with that quote (`actions`), not from here.
  */
 export async function getQuoteOptions(req: Request, res: Response) {
-  const me = actorId(req);
-  const [authors, units, vatRates, threshold, withCost, canApprove] = await Promise.all([
+  const [authors, units, vatRates, threshold, viewer, managers] = await Promise.all([
     prisma.user.findMany({
       where: { quotes: { some: {} } },
       select: userSelect,
@@ -376,8 +473,8 @@ export async function getQuoteOptions(req: Request, res: Response) {
       orderBy: [{ rate: "desc" }, { code: "asc" }],
     }),
     getMinMarkupPct(),
-    canViewCost(me),
-    hasPermission(me, "quote.approve"),
+    viewerOf(actorId(req)),
+    listProjectManagers(),
   ]);
 
   res.status(StatusCodes.OK).json({
@@ -389,18 +486,22 @@ export async function getQuoteOptions(req: Request, res: Response) {
       rate: rate.rate.toFixed(2),
     })),
     minMarkupPct: threshold.toFixed(2),
-    editableStatuses: EDITABLE_STATUSES,
-    canViewCost: withCost,
-    canApprove,
+    canViewCost: viewer.mayViewCost,
+    canApprove: viewer.mayApprove,
+    // Who can be given the project when a quote is accepted; only those who
+    // may accept need the list.
+    projectManagers: viewer.mayAccept ? managers.map(toPerson) : [],
   });
 }
 
-/** The quote with its current revision and that revision's lines. */
+/** The quote with its current revision, that revision's lines and its history. */
 export async function getQuote(req: Request, res: Response) {
   const id = parseId(req.params.id as string);
-  const withCost = await canViewCost(actorId(req));
+  const viewer = await viewerOf(actorId(req));
 
-  res.status(StatusCodes.OK).json({ quote: await loadDetail(id, withCost), canViewCost: withCost });
+  res
+    .status(StatusCodes.OK)
+    .json({ quote: await loadDetail(id, viewer), canViewCost: viewer.mayViewCost });
 }
 
 /** Every revision's header, newest first. Lines are served for the current one only. */
@@ -417,14 +518,25 @@ export async function getQuoteRevisions(req: Request, res: Response) {
     select: revisionHeadSelect,
     orderBy: [{ revisionMajor: "desc" }, { revisionMinor: "desc" }],
   });
-  const withCost = await canViewCost(actorId(req));
+  const viewer = await viewerOf(actorId(req));
 
-  res.status(StatusCodes.OK).json({ revisions: rows.map((row) => toRevisionHead(row, withCost)) });
+  res
+    .status(StatusCodes.OK)
+    .json({ revisions: rows.map((row) => toRevisionHead(row, viewer.mayViewCost)) });
 }
+
+/** Which save it was: its message names it. */
+type SaveKind = "created" | "updated" | "version";
+
+const SAVE_MESSAGES = {
+  created: "quotes.created",
+  updated: "quotes.updated",
+  version: "quotes.saved",
+} as const;
 
 /**
  * The message for a save, and the fresh quote. A save below the threshold
- * says so, with the threshold: held for approval when the saver may not
+ * says so after the usual message: held for approval when the saver may not
  * approve, a warning only when they may. `lowMarkup` lets the client show it
  * as a warning rather than a plain success.
  */
@@ -433,25 +545,24 @@ async function respondSaved(
   res: Response,
   outcome: SaveOutcome,
   statusCode: number,
-  created: boolean,
+  kind: SaveKind,
 ) {
-  const quote = await loadDetail(outcome.id, true);
+  const quote = await loadDetail(outcome.id, await viewerOf(actorId(req)));
   const params = { number: quote.quoteNumber, version: quote.revision.version };
-  const threshold = async () => (await getMinMarkupPct()).toDecimalPlaces(2).toString();
+  let message = t(req, SAVE_MESSAGES[kind], params);
 
-  let message: string;
-  if (outcome.status === "PENDING_APPROVAL") {
-    message = t(req, "quotes.savedPending", { ...params, threshold: await threshold() });
-  } else if (outcome.lowMarkup) {
-    // Loaded with cost above, so the markup is there; `in` narrows the DTO.
-    const markup = "overallMarkupPct" in quote.revision ? quote.revision.overallMarkupPct : null;
-    message = t(req, "quotes.savedLowMarkup", {
-      ...params,
-      markup: markup == null ? "0" : new Decimal(markup).toDecimalPlaces(2).toString(),
-      threshold: await threshold(),
-    });
-  } else {
-    message = t(req, created ? "quotes.created" : "quotes.saved", params);
+  if (outcome.lowMarkup) {
+    const threshold = (await getMinMarkupPct()).toDecimalPlaces(2).toString();
+    if (outcome.status === "PENDING_APPROVAL") {
+      message += ` ${t(req, "quotes.pendingNote", { threshold })}`;
+    } else {
+      // Saving needs quote.view_cost, so the markup is there; `in` narrows the DTO.
+      const markup = "overallMarkupPct" in quote.revision ? quote.revision.overallMarkupPct : null;
+      message += ` ${t(req, "quotes.lowMarkupNote", {
+        markup: markup == null ? "0" : new Decimal(markup).toDecimalPlaces(2).toString(),
+        threshold,
+      })}`;
+    }
   }
 
   res.status(statusCode).json({ message, quote, lowMarkup: outcome.lowMarkup });
@@ -459,20 +570,58 @@ async function respondSaved(
 
 export async function postQuote(req: Request, res: Response) {
   const outcome = await createQuote(req.body as CreateQuoteInput, actorId(req));
-  await respondSaved(req, res, outcome, StatusCodes.CREATED, true);
+  await respondSaved(req, res, outcome, StatusCodes.CREATED, "created");
 }
 
+/** Save changes: the current revision, edited in place. */
 export async function putQuote(req: Request, res: Response) {
   const id = parseId(req.params.id as string);
-  const outcome = await saveRevision(id, req.body as UpdateQuoteInput, actorId(req));
-  await respondSaved(req, res, outcome, StatusCodes.OK, false);
+  const outcome = await editQuote(id, req.body as UpdateQuoteInput, actorId(req));
+  await respondSaved(req, res, outcome, StatusCodes.OK, "updated");
+}
+
+/** Save as a new version: the next revision. */
+export async function postNewVersion(req: Request, res: Response) {
+  const id = parseId(req.params.id as string);
+  const outcome = await saveNewVersion(id, req.body as UpdateQuoteInput, actorId(req));
+  await respondSaved(req, res, outcome, StatusCodes.CREATED, "version");
+}
+
+/** The status menu. */
+export async function postStatus(req: Request, res: Response) {
+  const id = parseId(req.params.id as string);
+  const me = actorId(req);
+  const outcome = await changeStatus(id, req.body as ChangeStatusInput, me);
+  const quote = await loadDetail(outcome.id, await viewerOf(me));
+
+  let message = t(req, "quotes.statusChanged", {
+    number: quote.quoteNumber,
+    status: t(req, `quotes.statusNames.${outcome.status}`),
+  });
+  // Accepting creates the project: say so, with its number.
+  if (outcome.project) {
+    message += ` ${t(req, "projects.created", { number: outcome.project.projectNumber })}`;
+  }
+
+  res.status(StatusCodes.OK).json({ message, quote });
+}
+
+/** The project of a quote that was accepted without one. */
+export async function postProject(req: Request, res: Response) {
+  const id = parseId(req.params.id as string);
+  const project = await createMissingProject(id, req.body as CreateProjectInput);
+  const quote = await loadDetail(id, await viewerOf(actorId(req)));
+
+  res
+    .status(StatusCodes.CREATED)
+    .json({ message: t(req, "projects.created", { number: project.projectNumber }), quote });
 }
 
 export async function postApprove(req: Request, res: Response) {
   const id = parseId(req.params.id as string);
   const me = actorId(req);
   const outcome = await approveQuote(id, me);
-  const quote = await loadDetail(outcome.id, await canViewCost(me));
+  const quote = await loadDetail(outcome.id, await viewerOf(me));
 
   res
     .status(StatusCodes.OK)
@@ -484,9 +633,107 @@ export async function postReject(req: Request, res: Response) {
   const me = actorId(req);
   const { note } = req.body as RejectQuoteInput;
   const outcome = await rejectQuote(id, me, note);
-  const quote = await loadDetail(outcome.id, await canViewCost(me));
+  const quote = await loadDetail(outcome.id, await viewerOf(me));
 
   res
     .status(StatusCodes.OK)
     .json({ message: t(req, "quotes.rejected", { number: quote.quoteNumber }), quote });
+}
+
+/* ---------- the quote PDF ---------- */
+
+/** "?lang=en" picks English; anything else, Albanian. */
+function pdfLanguage(req: Request): Language {
+  return isLanguage(req.query.lang) ? req.query.lang : "sq";
+}
+
+/**
+ * Streams a stored PDF inline. sendFile brings Range/ETag handling and, via
+ * `root`, path containment; its errors arrive in the callback, so a file the
+ * row names but the disk lost is mapped there.
+ */
+function sendStoredPdf(res: Response, next: NextFunction, storedName: string, fileName: string): void {
+  res.sendFile(
+    storedName,
+    {
+      root: QUOTE_PDFS_DIR,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": contentDisposition(fileName, { type: "inline" }),
+      },
+    },
+    (err?: Error) => {
+      if (!err) return;
+      if (res.headersSent) {
+        res.end();
+        return;
+      }
+      next(
+        (err as NodeJS.ErrnoException).code === "ENOENT"
+          ? new customError("quotes.pdfMissing", StatusCodes.NOT_FOUND)
+          : err,
+      );
+    },
+  );
+}
+
+/**
+ * One revision's PDF. A version that was sent is served exactly as stored —
+ * whatever language is asked for, since that is what the client received —
+ * and one sent before PDFs existed is frozen on this first download. Any
+ * other version is rendered on the spot with the preview mark, when
+ * `allowPreview` says so; nothing is stored for it.
+ */
+async function sendQuotePdf(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+  quoteId: number,
+  revisionId: number | undefined,
+  allowPreview: boolean,
+): Promise<void> {
+  const loaded = await loadPdfData(prisma, quoteId, revisionId);
+  if (!loaded) {
+    throw new customError("quotes.notFound", StatusCodes.NOT_FOUND);
+  }
+  const { data, revision } = loaded;
+  const fileName = `${data.quoteNumber} v${data.version}.pdf`;
+  const lang = pdfLanguage(req);
+
+  const stored =
+    revision.pdfFile ??
+    (revision.sentAt !== null ? await freezeSentRevision(quoteId, revision.id, lang) : null);
+  if (stored) {
+    sendStoredPdf(res, next, stored, fileName);
+    return;
+  }
+  if (!allowPreview) {
+    throw new customError("quotes.pdfMissing", StatusCodes.NOT_FOUND);
+  }
+
+  const bytes = await renderPdf(
+    buildQuoteDocument(data, await getCompanyDetails(), lang, { preview: true }),
+  );
+  res
+    .status(StatusCodes.OK)
+    .set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": contentDisposition(fileName, { type: "inline" }),
+      // A preview changes with every edit: never cache it.
+      "Cache-Control": "no-store",
+    })
+    .send(bytes);
+}
+
+/** GET /api/quotes/:id/pdf?lang=sq|en — the current version. */
+export async function getQuotePdf(req: Request, res: Response, next: NextFunction) {
+  const id = parseId(req.params.id as string);
+  await sendQuotePdf(req, res, next, id, undefined, true);
+}
+
+/** GET /api/quotes/:id/revisions/:revisionId/pdf — an earlier version, only as sent. */
+export async function getRevisionPdf(req: Request, res: Response, next: NextFunction) {
+  const id = parseId(req.params.id as string);
+  const revisionId = parseId(req.params.revisionId as string);
+  await sendQuotePdf(req, res, next, id, revisionId, false);
 }

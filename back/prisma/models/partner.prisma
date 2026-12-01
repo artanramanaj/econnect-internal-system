@@ -24,8 +24,9 @@ model Partner {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
 
-  sites  Site[]
-  quotes Quote[]
+  sites    Site[]
+  quotes   Quote[]
+  projects Project[]
 
   @@index([isCustomer, isActive])
   @@map("partners")
@@ -44,8 +45,9 @@ model Site {
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
 
-  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
-  quotes  Quote[]
+  partner  Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  quotes   Quote[]
+  projects Project[]
 
   @@index([partnerId])
   @@map("sites")

@@ -20,6 +20,7 @@ import { ApiError } from '../../core/models/user.model';
 import { AuthService } from '../../core/services/auth.service';
 import { PartnerService } from '../../core/services/partner.service';
 import { QuoteService } from '../../core/services/quote.service';
+import { ToastService } from '../../core/services/toast.service';
 import { ErrorMessage } from '../../shared/components/error-message/error-message';
 import {
   DEFAULT_QUOTE_FILTERS,
@@ -40,6 +41,7 @@ export class Quotes {
   private partnerService = inject(PartnerService);
   private auth = inject(AuthService);
   private translate = inject(TranslateService);
+  private toasts = inject(ToastService);
 
   readonly quotes = this.quoteService.quotes;
   readonly meta = this.quoteService.meta;
@@ -128,6 +130,13 @@ export class Quotes {
 
   onPage(page: number): void {
     this.listLoads.next(this.query({ page }));
+  }
+
+  /** A row's PDF: the stored copy once sent, else an Albanian preview. */
+  onPdf(id: number): void {
+    this.quoteService.openPdf(id).subscribe({
+      error: () => this.toasts.error(this.translate.instant('quotes.pdf.failed')),
+    });
   }
 
   /** The current search, filters, sort and page, with whatever the caller overrides. */

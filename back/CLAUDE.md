@@ -2,10 +2,17 @@
 
 Express 5 + TypeScript (ESM: imports end in `.js`), Prisma 7 on PostgreSQL, zod 4.
 `npm run dev` serves on port 3000 (tsx watch). Run `npm run typecheck` before calling a
-change done. `npm test` runs the only unit tests there are — the quote pricing, VAT,
-approval-threshold and status-transition rules (`services/quotePricing.test.ts`, Node's
-built-in runner); keep them passing when touching `services/quotePricing.ts` or
-`services/quoteStatus.ts`.
+change done. `npm test` runs the only unit tests there are (Node's built-in runner): the
+quote pricing, VAT, approval-threshold and status-transition rules
+(`services/quotePricing.test.ts`), the quote PDF's content (`services/quotePdf.test.ts`) and
+what a project takes from an accepted quote (`services/projectFigures.test.ts`); keep them
+passing when touching `services/quotePricing.ts`, `services/quoteStatus.ts`,
+`services/quotePdf.ts` or `services/projectFigures.ts`.
+
+`npm run setting` lists the `app_settings` values (approval threshold, eConnect's company
+details for the quote PDF); `npm run setting -- <key> "<value>"` sets one. Quote PDFs are
+stored under `uploads/quotes` (next to `uploads/brochures`; `UPLOADS_DIR` moves both), and
+`assets/eConnect.png` is the logo printed on them.
 
 ## i18n — Albanian (`sq`) and English (`en`)
 

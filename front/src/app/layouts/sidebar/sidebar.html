@@ -22,7 +22,9 @@
       @if (canWriteQuotes()) {
         <app-nav-link link="/quotes/new">{{ 'nav.newQuote' | translate }}</app-nav-link>
       }
-      <app-nav-link link="/projects">{{ 'nav.projects' | translate }}</app-nav-link>
+      @if (canViewProjects()) {
+        <app-nav-link link="/projects">{{ 'nav.projects' | translate }}</app-nav-link>
+      }
       @if (canViewCatalog()) {
         <app-nav-link link="/products">{{ 'nav.products' | translate }}</app-nav-link>
       }

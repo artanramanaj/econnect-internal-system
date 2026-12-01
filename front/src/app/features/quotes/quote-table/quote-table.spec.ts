@@ -21,6 +21,7 @@ const ROWS: QuoteRow[] = [
     subtotal: '12276.00',
     grandTotal: '14485.68',
     approvalStatus: 'PENDING',
+    editable: true,
     overallMarkupPct: '7.5000',
   },
   {
@@ -28,7 +29,7 @@ const ROWS: QuoteRow[] = [
     quoteNumber: 'EC-2026-0002',
     title: 'Fire alarm — east wing',
     label: null,
-    status: 'DRAFT',
+    status: 'ACCEPTED',
     createdAt: '2026-11-24T09:00:00.000Z',
     partner: { id: 2, partnerNumber: 'P-0002', legalName: 'Blue River Hotel Sh.p.k.', tradeName: null, city: 'Prizren' },
     createdBy: { id: 5, name: 'Driton Morina' },
@@ -37,6 +38,8 @@ const ROWS: QuoteRow[] = [
     subtotal: '21480.50',
     grandTotal: '25346.99',
     approvalStatus: 'NOT_REQUIRED',
+    // Accepted: nothing left to change.
+    editable: false,
     overallMarkupPct: '19.4000',
   },
 ];
@@ -90,6 +93,31 @@ describe('QuoteTable', () => {
     expect(second).toContain('Version 1.0 · 1 version');
     expect(second).not.toContain('1 versions');
     expect(second).toContain('Blue River Hotel Sh.p.k.');
+  });
+
+  it('should give every row a button to its quote: Edit while it can change, View once it cannot', () => {
+    const action = (row: Element) => row.querySelector('td:last-child a') as HTMLAnchorElement;
+
+    const edit = action(rows()[0]);
+    expect(text(edit).trim()).toBe('Edit');
+    expect(edit.getAttribute('aria-label')).toBe('Edit quote EC-2026-0003');
+    expect(edit.getAttribute('href')).toBe('/quotes/3');
+
+    const view = action(rows()[1]);
+    expect(text(view).trim()).toBe('View');
+    expect(view.getAttribute('aria-label')).toBe('View quote EC-2026-0002');
+    expect(view.getAttribute('href')).toBe('/quotes/2');
+  });
+
+  it('should give every row a PDF button that asks for that quote’s PDF', () => {
+    const asked: number[] = [];
+    component.openPdf.subscribe((id) => asked.push(id));
+
+    const pdf = rows()[1].querySelector('td:last-child button') as HTMLButtonElement;
+    expect(pdf.getAttribute('aria-label')).toBe('PDF of quote EC-2026-0002');
+    pdf.click();
+
+    expect(asked).toEqual([2]);
   });
 
   it('should show the markup only with cost access, and flag one below the minimum', async () => {

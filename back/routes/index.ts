@@ -8,6 +8,7 @@ import itemsRoutes from "./itemsRoutes.js";
 import { brandsRoutes, categoriesRoutes } from "./catalogRefsRoutes.js";
 import partnersRoutes from "./partnersRoutes.js";
 import quotesRoutes from "./quotesRoutes.js";
+import projectsRoutes from "./projectsRoutes.js";
 
 const router = Router();
 
@@ -23,5 +24,6 @@ router.use("/categories", categoriesRoutes);
 router.use("/brands", brandsRoutes);
 router.use("/partners", partnersRoutes);
 router.use("/quotes", quotesRoutes);
+router.use("/projects", projectsRoutes);
 
 export default router;

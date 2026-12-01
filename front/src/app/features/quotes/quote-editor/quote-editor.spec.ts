@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -21,9 +22,13 @@ const OPTIONS: QuoteOptions = {
     { code: 'REDUCED', name: 'Reduced rate', rate: '8.00' },
   ],
   minMarkupPct: '10.00',
-  editableStatuses: ['DRAFT', 'PENDING_APPROVAL', 'READY_TO_SEND'],
   canViewCost: true,
   canApprove: true,
+  // Who can be given a project; user 5 wrote the quote below.
+  projectManagers: [
+    { id: 1, name: "artan" },
+    { id: 5, name: "Driton Morina" },
+  ],
 };
 
 const PARTNER = {
@@ -81,8 +86,15 @@ function revisionHead(overrides: Partial<RevisionHead> = {}): RevisionHead {
     approvedBy: null,
     approvedAt: null,
     rejectionNote: null,
+    sentAt: null,
+    acceptedBy: null,
+    acceptedAt: null,
+    clientOrderRef: null,
+    pdf: null,
     createdBy: { id: 5, name: 'Driton Morina' },
     createdAt: '2026-11-25T09:00:00.000Z',
+    updatedBy: null,
+    updatedAt: null,
     totalCost: '864.00',
     overallMarkupPct: '25.0000',
     ...overrides,
@@ -106,6 +118,20 @@ function quote(overrides: Partial<QuoteDetail> = {}, revision: Partial<RevisionH
     site: { id: 9, name: 'Main warehouse' },
     createdBy: { id: 5, name: 'Driton Morina' },
     revisionCount: 1,
+    project: null,
+    // A draft: editable in place, with the draft's status-menu targets.
+    actions: { createProject: false, edit: true, newVersion: false, statuses: ['READY_TO_SEND', 'SENT', 'CANCELLED'] },
+    history: [
+      {
+        id: 900,
+        version: '1.0',
+        fromStatus: null,
+        toStatus: 'DRAFT',
+        note: null,
+        changedBy: { id: 5, name: 'Driton Morina' },
+        changedAt: '2026-11-25T09:00:00.000Z',
+      },
+    ],
     revision: {
       ...revisionHead(revision),
       vatBreakdown: [{ rate: '18.00', base: '1080.00', vat: '194.40' }],
@@ -458,10 +484,13 @@ describe('QuoteEditor', () => {
       // No client dropdown: a quote's client cannot be changed.
       expect(el().querySelector('#quote-partner')).toBeNull();
       expect(text()).toContain('Northgate Logistics');
-      expect(button('Save as new version')).toBeTruthy();
+      // A draft is changed in place; a new version is for after it is sent.
+      expect(button('Save changes')).toBeTruthy();
+      expect(button('Save as new version')).toBeUndefined();
+      expect(button('New version')).toBeUndefined();
     });
 
-    it('should save as the next version, sending the version it loaded', async () => {
+    it('should save changes in place, sending the version it loaded', async () => {
       const component = await openSaved();
       component.lines.at(0).controls.quantity.setValue('14');
 
@@ -479,15 +508,39 @@ describe('QuoteEditor', () => {
       expect(put.request.body.lines[0].basis).toBe('PRICE');
       expect(put.request.body.lines[0].unitPrice).toBe('90.00');
 
-      const saved = quote({ version: 4, revisionCount: 2 }, { id: 71, version: '1.1', subtotal: '1260.00' });
-      put.flush({ message: 'Quote EC-2026-0007 saved as version 1.1.', quote: saved });
-      flushAround(7, [revisionHead({ id: 71, version: '1.1' }), revisionHead({ isCurrent: false, isLocked: true })]);
+      // Same version number; the server says who edited it.
+      const saved = quote({ version: 4 }, { subtotal: '1260.00', updatedBy: { id: 1, name: 'Artan Ramanaj' }, updatedAt: '2026-11-26T10:00:00.000Z' });
+      put.flush({ message: 'Quote EC-2026-0007 saved.', quote: saved });
+      flushAround(7);
       await stable();
 
-      expect(toast()).toEqual({ text: 'Quote EC-2026-0007 saved as version 1.1.', type: 'success' });
+      expect(toast()).toEqual({ text: 'Quote EC-2026-0007 saved.', type: 'success' });
       expect(component.quote()?.version).toBe(4);
-      expect(text()).toContain('Version 1.1');
-      expect(component.revisions().map((r) => r.version)).toEqual(['1.1', '1.0']);
+      expect(text()).toContain('Version 1.0');
+      expect(text()).toContain('edited by Artan Ramanaj');
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('should show the status history, newest first, with notes', async () => {
+      await openSaved(
+        quote({
+          status: 'DECLINED',
+          actions: { createProject: false, edit: false, newVersion: true, statuses: [] },
+          history: [
+            { id: 902, version: '1.0', fromStatus: 'SENT', toStatus: 'DECLINED', note: 'Price too high', changedBy: { id: 5, name: 'Driton Morina' }, changedAt: '2026-11-26T09:00:00.000Z' },
+            { id: 901, version: '1.0', fromStatus: 'DRAFT', toStatus: 'SENT', note: null, changedBy: { id: 5, name: 'Driton Morina' }, changedAt: '2026-11-25T12:00:00.000Z' },
+            { id: 900, version: '1.0', fromStatus: null, toStatus: 'DRAFT', note: null, changedBy: { id: 5, name: 'Driton Morina' }, changedAt: '2026-11-25T09:00:00.000Z' },
+          ],
+        }),
+      );
+
+      const entries = Array.from(el().querySelectorAll('section[aria-labelledby="history-heading"] li')).map(
+        (li) => (li.textContent ?? '').replace(/\s+/g, ' '),
+      );
+      expect(entries).toHaveLength(3);
+      expect(entries[0]).toContain('Sent → Declined');
+      expect(entries[0]).toContain('“Price too high”');
+      expect(entries[2]).toContain('Created · Draft');
     });
 
     it('should show a refused save, such as a stale version, on the page', async () => {
@@ -505,17 +558,398 @@ describe('QuoteEditor', () => {
       expect(component.saving()).toBe(false);
     });
 
-    it('should be read-only once the quote has gone to the client', async () => {
-      const component = await openSaved(quote({ status: 'SENT' }));
+    /** A quote the client has: locked, open to a new version and the sent statuses. */
+    const sent = () =>
+      quote(
+        { status: 'SENT', actions: { createProject: false, edit: false, newVersion: true, statuses: ['DECLINED', 'EXPIRED', 'CANCELLED'] } },
+        { isLocked: true, sentAt: '2026-11-25T12:00:00.000Z' },
+      );
+
+    it('should lock a sent quote and point to a new version', async () => {
+      const component = await openSaved(sent());
 
       expect(component.editable()).toBe(false);
       expect(component.form.disabled).toBe(true);
-      expect(button('Save as new version')).toBeUndefined();
+      expect(button('Save changes')).toBeUndefined();
+      expect(button('New version')).toBeTruthy();
       expect(el().querySelector('app-line-search')).toBeNull();
-      expect(text()).toContain('This quote can no longer be edited here.');
+      expect(text()).toContain('Sent to the client, so this version can no longer be changed.');
 
       component.save();
       httpMock.expectNone('/api/quotes/7');
+    });
+
+    it('should draft a new version of a sent quote and save it as the next version', async () => {
+      const component = await openSaved(sent());
+
+      button('New version')!.click();
+      await stable();
+
+      expect(component.editable()).toBe(true);
+      expect(component.form.enabled).toBe(true);
+      expect(text()).toContain('Drafting version 1.1. Saving keeps version 1.0 exactly as the client received it.');
+      // No status changes while a version is being drafted.
+      expect(el().querySelector('#quote-status-menu')).toBeNull();
+
+      component.lines.at(0).controls.quantity.setValue('10');
+      button('Save as new version')!.click();
+
+      const post = httpMock.expectOne('/api/quotes/7/revisions');
+      expect(post.request.method).toBe('POST');
+      expect(post.request.body.version).toBe(3);
+      expect(post.request.body.lines[0].quantity).toBe('10');
+
+      const saved = quote({ version: 4, revisionCount: 2 }, { id: 71, version: '1.1', subtotal: '900.00' });
+      post.flush({ message: 'Quote EC-2026-0007 saved as version 1.1.', quote: saved });
+      flushAround(7, [revisionHead({ id: 71, version: '1.1' }), revisionHead({ isCurrent: false, isLocked: true })]);
+      await stable();
+
+      expect(toast()).toEqual({ text: 'Quote EC-2026-0007 saved as version 1.1.', type: 'success' });
+      expect(component.drafting()).toBe(false);
+      expect(text()).toContain('Version 1.1');
+      expect(component.revisions().map((r) => r.version)).toEqual(['1.1', '1.0']);
+    });
+
+    it('should discard a drafted version and lock the saved figures again', async () => {
+      const component = await openSaved(sent());
+      button('New version')!.click();
+      await stable();
+      component.lines.at(0).controls.quantity.setValue('99');
+
+      button('Discard')!.click();
+      flushAround(7);
+      await stable();
+
+      expect(component.drafting()).toBe(false);
+      expect(component.form.disabled).toBe(true);
+      expect(component.lines.at(0).controls.quantity.value).toBe('12');
+      httpMock.expectNone('/api/quotes/7/revisions');
+    });
+
+    it('should show a closed quote read-only, with no menu and no buttons', async () => {
+      const component = await openSaved(
+        quote({ status: 'ACCEPTED', actions: { createProject: false, edit: false, newVersion: false, statuses: [] } }, { isLocked: true, clientOrderRef: 'PO-2026-118' }),
+      );
+
+      expect(component.editable()).toBe(false);
+      expect(button('Save changes')).toBeUndefined();
+      expect(button('New version')).toBeUndefined();
+      expect(el().querySelector('#quote-status-menu')).toBeNull();
+      expect(text()).toContain('This quote is closed and can no longer be changed.');
+      expect(text()).toContain('Order ref. PO-2026-118');
+    });
+  });
+
+  describe('the status menu', () => {
+    const menu = () => el().querySelector('#quote-status-menu') as HTMLSelectElement;
+    const pick = async (status: string) => {
+      menu().value = status;
+      menu().dispatchEvent(new Event('change'));
+      await stable();
+    };
+
+    it('should list the targets the server allows', async () => {
+      await openSaved();
+
+      const options = Array.from(menu().options).map((o) => o.textContent?.trim());
+      expect(options).toEqual(['Change status…', 'Ready to send', 'Sent', 'Cancelled']);
+    });
+
+    it('should confirm a status with an optional note, then show the result', async () => {
+      // Marking Sent also opens the frozen PDF in a new tab.
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      const realCreate = URL.createObjectURL;
+      URL.createObjectURL = vi.fn(() => 'blob:quote-pdf');
+      const component = await openSaved();
+
+      await pick('SENT');
+      // The menu is an action: it reads "Change status…" again.
+      expect(menu().value).toBe('');
+      expect(text()).toContain('Change the status to “Sent”');
+      expect(text()).toContain('Once sent, this version is locked');
+
+      component.statusNote.setValue('  Emailed to the client ');
+      button('Change status')!.click();
+
+      const post = httpMock.expectOne('/api/quotes/7/status');
+      // Albanian unless another language is picked for the client's PDF.
+      expect(post.request.body).toEqual({ status: 'SENT', version: 3, note: 'Emailed to the client', language: 'sq' });
+      post.flush({
+        message: 'Quote EC-2026-0007 is now Sent.',
+        quote: quote({ status: 'SENT', version: 4, actions: { createProject: false, edit: false, newVersion: true, statuses: ['DECLINED', 'EXPIRED', 'CANCELLED'] } }, { isLocked: true }),
+      });
+      flushAround(7);
+      httpMock.expectOne((r) => r.url === '/api/quotes/7/pdf').flush(new Blob(['%PDF-1.7']));
+      await stable();
+      open.mockRestore();
+      URL.createObjectURL = realCreate;
+
+      expect(toast()).toEqual({ text: 'Quote EC-2026-0007 is now Sent.', type: 'success' });
+      expect(component.statusTarget()).toBeNull();
+      expect(text()).toContain('Sent to the client');
+      expect(button('New version')).toBeTruthy();
+    });
+
+    /** A day `offset` days from today, as the date input holds it. */
+    const dayFromNow = (offset: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const sentAwaitingAnswer = () =>
+      quote({ status: 'SENT', actions: { createProject: false, edit: false, newVersion: true, statuses: ['ACCEPTED', 'DECLINED'] } }, { isLocked: true });
+
+    it('should ask for the order reference, the project manager and the deadline to accept', async () => {
+      // Written by someone who cannot run projects, so nobody is preselected.
+      const component = await openSaved({ ...sentAwaitingAnswer(), createdBy: { id: 44, name: 'Vlora' } });
+
+      await pick('ACCEPTED');
+      expect(text()).toContain('Accepting creates the project');
+      expect(component.projectManager.value).toBe('');
+
+      button('Change status')!.click();
+      await stable();
+
+      // Everything missing is shown at once, and nothing is sent.
+      httpMock.expectNone('/api/quotes/7/status');
+      expect(text()).toContain('Enter the client’s order reference');
+      expect(text()).toContain('Choose the project manager');
+      expect(text()).toContain('Enter the contract deadline');
+
+      component.orderRef.setValue('PO-2026-118');
+      component.projectManager.setValue('1');
+      component.contractDeadline.setValue(dayFromNow(-1));
+      button('Change status')!.click();
+      await stable();
+      httpMock.expectNone('/api/quotes/7/status');
+      expect(text()).toContain('The contract deadline cannot be before today');
+    });
+
+    it('should accept with the manager and deadline, and link to the project it created', async () => {
+      const component = await openSaved(sentAwaitingAnswer());
+
+      await pick('ACCEPTED');
+      // The quote's author may run projects, so they are offered.
+      expect(component.projectManager.value).toBe('5');
+      const managers = Array.from(el().querySelectorAll('#project-manager option')).map((o) => o.textContent?.trim());
+      expect(managers).toEqual(['Choose a project manager…', 'artan', 'Driton Morina']);
+
+      component.orderRef.setValue(' PO-2026-118 ');
+      component.projectManager.setValue('1');
+      component.contractDeadline.setValue(dayFromNow(30));
+      button('Change status')!.click();
+
+      const post = httpMock.expectOne('/api/quotes/7/status');
+      expect(post.request.body).toEqual({
+        status: 'ACCEPTED',
+        version: 3,
+        clientOrderRef: 'PO-2026-118',
+        pmUserId: 1,
+        contractDeadline: dayFromNow(30),
+      });
+      post.flush({
+        message: 'Quote EC-2026-0007 is now Accepted. Project PRJ-2026-0001 created.',
+        quote: quote({
+          status: 'ACCEPTED',
+          version: 4,
+          project: { id: 3, projectNumber: 'PRJ-2026-0001' },
+          actions: { createProject: false, edit: false, newVersion: false, statuses: [] },
+        }),
+      });
+      flushAround(7);
+      await stable();
+
+      expect(toast()).toEqual({ text: 'Quote EC-2026-0007 is now Accepted. Project PRJ-2026-0001 created.', type: 'success' });
+      const link = el().querySelector('a[href="/projects/3"]');
+      expect(link?.textContent?.trim()).toBe('Project PRJ-2026-0001');
+    });
+
+    it('should create the project of a quote that was accepted without one', async () => {
+      const component = await openSaved(
+        quote({ status: 'ACCEPTED', actions: { createProject: true, edit: false, newVersion: false, statuses: [] } }, { isLocked: true, clientOrderRef: 'PO-2026-118' }),
+      );
+
+      expect(text()).toContain('This quote was accepted without a project.');
+      // Offered its author, like the accept box.
+      expect(component.projectManager.value).toBe('5');
+
+      button('Create project')!.click();
+      await stable();
+      httpMock.expectNone('/api/quotes/7/project');
+      expect(text()).toContain('Enter the contract deadline');
+
+      component.contractDeadline.setValue(dayFromNow(14));
+      button('Create project')!.click();
+      const post = httpMock.expectOne('/api/quotes/7/project');
+      expect(post.request.body).toEqual({ pmUserId: 5, contractDeadline: dayFromNow(14) });
+      post.flush({
+        message: 'Project PRJ-2026-0002 created.',
+        quote: quote({
+          status: 'ACCEPTED',
+          project: { id: 4, projectNumber: 'PRJ-2026-0002' },
+          actions: { createProject: false, edit: false, newVersion: false, statuses: [] },
+        }),
+      });
+      flushAround(7);
+      await stable();
+
+      expect(toast()).toEqual({ text: 'Project PRJ-2026-0002 created.', type: 'success' });
+      expect(button('Create project')).toBeUndefined();
+      expect(el().querySelector('a[href="/projects/4"]')).toBeTruthy();
+    });
+
+    it('should not offer to create a project to someone the server does not allow', async () => {
+      await openSaved(
+        quote({ status: 'ACCEPTED', actions: { createProject: false, edit: false, newVersion: false, statuses: [] } }, { isLocked: true }),
+      );
+
+      expect(button('Create project')).toBeUndefined();
+      expect(el().querySelector('#project-manager')).toBeNull();
+    });
+
+    it('should cancel a picked status without sending anything', async () => {
+      const component = await openSaved();
+
+      await pick('CANCELLED');
+      button('Cancel')!.click();
+      await stable();
+
+      expect(component.statusTarget()).toBeNull();
+      httpMock.expectNone('/api/quotes/7/status');
+    });
+
+    it('should block status changes while there are unsaved changes', async () => {
+      const component = await openSaved();
+      expect(menu().disabled).toBe(false);
+
+      // Adding a line from code does not mark the form dirty; it still counts.
+      component.addFreeLine('');
+      await stable();
+
+      expect(component.hasChanges()).toBe(true);
+      expect(menu().disabled).toBe(true);
+      expect(text()).toContain('Save or discard your changes before changing the status.');
+    });
+  });
+
+  describe('the PDF', () => {
+    /** The tab the editor opens in the click, filled once the PDF arrives. */
+    let tab: { location: { href: string }; close: ReturnType<typeof vi.fn> };
+    let open: ReturnType<typeof vi.spyOn>;
+    const realCreate = URL.createObjectURL;
+    const realRevoke = URL.revokeObjectURL;
+
+    beforeEach(() => {
+      tab = { location: { href: '' }, close: vi.fn() };
+      open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+      URL.createObjectURL = vi.fn(() => 'blob:quote-pdf');
+      URL.revokeObjectURL = vi.fn();
+    });
+
+    afterEach(() => {
+      open.mockRestore();
+      URL.createObjectURL = realCreate;
+      URL.revokeObjectURL = realRevoke;
+    });
+
+    const pdfBlob = () => new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+    const pdfButton = () =>
+      Array.from(el().querySelectorAll('header button')).find((b) => b.textContent?.trim() === 'PDF') as HTMLButtonElement;
+
+    it('should preview an unsent quote in the chosen language', async () => {
+      await openSaved();
+      expect(el().querySelector('#quote-pdf-language')).toBeTruthy();
+
+      pdfButton().click();
+      // The tab opens in the click, before any request: later it would be blocked.
+      expect(open).toHaveBeenCalledWith('', '_blank');
+      httpMock.expectOne((r) => r.url === '/api/quotes/7/pdf' && r.params.get('lang') === 'sq').flush(pdfBlob());
+      expect(tab.location.href).toBe('blob:quote-pdf');
+
+      const language = el().querySelector('#quote-pdf-language') as HTMLSelectElement;
+      language.value = 'en';
+      language.dispatchEvent(new Event('change'));
+      await stable();
+      pdfButton().click();
+      httpMock.expectOne((r) => r.url === '/api/quotes/7/pdf' && r.params.get('lang') === 'en').flush(pdfBlob());
+    });
+
+    it('should open a sent quote’s PDF as it was sent, with no language choice', async () => {
+      await openSaved(
+        quote(
+          { status: 'SENT', actions: { createProject: false, edit: false, newVersion: true, statuses: ['DECLINED'] } },
+          { isLocked: true, pdf: { language: 'en', sha256: 'ab'.repeat(32), generatedAt: '2026-12-01T09:00:00.000Z' } },
+        ),
+      );
+
+      expect(el().querySelector('#quote-pdf-language')).toBeNull();
+      expect(pdfButton().title).toContain('The PDF the client received (English)');
+      pdfButton().click();
+      httpMock.expectOne((r) => r.url === '/api/quotes/7/pdf' && r.params.get('lang') === 'en').flush(pdfBlob());
+    });
+
+    it('should freeze the PDF in the chosen language when marked Sent, and open it', async () => {
+      const component = await openSaved();
+
+      const menu = el().querySelector('#quote-status-menu') as HTMLSelectElement;
+      menu.value = 'SENT';
+      menu.dispatchEvent(new Event('change'));
+      await stable();
+      expect(text()).toContain('The PDF is generated now');
+      component.sentLanguage.setValue('en');
+
+      Array.from(el().querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Change status')!.click();
+      expect(open).toHaveBeenCalledTimes(1);
+
+      const post = httpMock.expectOne('/api/quotes/7/status');
+      expect(post.request.body).toEqual({ status: 'SENT', version: 3, language: 'en' });
+      post.flush({
+        message: 'Quote EC-2026-0007 is now Sent.',
+        quote: quote(
+          { status: 'SENT', version: 4, actions: { createProject: false, edit: false, newVersion: true, statuses: ['DECLINED'] } },
+          { isLocked: true, pdf: { language: 'en', sha256: 'cd'.repeat(32), generatedAt: '2026-12-01T09:00:00.000Z' } },
+        ),
+      });
+      flushAround(7);
+      // The frozen PDF fills the tab opened in the click.
+      httpMock.expectOne((r) => r.url === '/api/quotes/7/pdf' && r.params.get('lang') === 'en').flush(pdfBlob());
+      expect(tab.location.href).toBe('blob:quote-pdf');
+    });
+
+    it('should close the reserved tab when marking Sent fails', async () => {
+      await openSaved();
+      const menu = el().querySelector('#quote-status-menu') as HTMLSelectElement;
+      menu.value = 'SENT';
+      menu.dispatchEvent(new Event('change'));
+      await stable();
+
+      Array.from(el().querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Change status')!.click();
+      httpMock
+        .expectOne('/api/quotes/7/status')
+        .flush({ message: 'Someone else saved this quote in the meantime.' }, { status: 409, statusText: 'Conflict' });
+      await stable();
+
+      expect(tab.close).toHaveBeenCalled();
+      httpMock.expectNone((r) => r.url === '/api/quotes/7/pdf');
+    });
+
+    it('should offer each sent version’s PDF in the versions list', async () => {
+      const component = await harness.navigateByUrl('/quotes/7', QuoteEditor);
+      httpMock.expectOne('/api/quotes/options').flush(OPTIONS);
+      httpMock.expectOne('/api/quotes/7').flush({ quote: quote(), canViewCost: true });
+      flushAround(7, [
+        revisionHead({ id: 71, version: '1.1' }),
+        revisionHead({ isCurrent: false, isLocked: true, pdf: { language: 'sq', sha256: 'ef'.repeat(32), generatedAt: '2026-11-30T09:00:00.000Z' } }),
+      ]);
+      await stable();
+
+      const links = Array.from(el().querySelectorAll('section[aria-labelledby="versions-heading"] li button'));
+      expect(links).toHaveLength(1);
+      expect(links[0]!.getAttribute('aria-label')).toBe('PDF of version 1.0');
+
+      (links[0] as HTMLButtonElement).click();
+      httpMock.expectOne('/api/quotes/7/revisions/70/pdf').flush(pdfBlob());
+      expect(component.openingPdf()).toBe(false);
     });
   });
 
@@ -541,6 +975,24 @@ describe('QuoteEditor', () => {
       expect(component.canDecide()).toBe(false);
       expect(button('Approve')).toBeUndefined();
       expect(text()).toContain('An administrator must approve or reject it.');
+    });
+
+    it('should not offer the decision to whoever edited the figures last', async () => {
+      const edited = quote(
+        { status: 'PENDING_APPROVAL' },
+        {
+          approvalStatus: 'PENDING',
+          overallMarkupPct: '4.1667',
+          createdBy: { id: 5, name: 'Someone' },
+          // Me, editing someone else's revision in place.
+          updatedBy: { id: 1, name: 'artan' },
+          updatedAt: '2026-11-26T10:00:00.000Z',
+        },
+      );
+      const component = await openSaved(edited);
+
+      expect(component.canDecide()).toBe(false);
+      expect(button('Approve')).toBeUndefined();
     });
 
     it('should not offer the decision without quote.approve', async () => {

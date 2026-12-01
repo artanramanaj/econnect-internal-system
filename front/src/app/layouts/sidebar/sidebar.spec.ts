@@ -52,7 +52,6 @@ describe('Sidebar', () => {
   it('should render a link for every route that needs no permission', () => {
     expect(hrefs()).toEqual([
       '/dashboard',
-      '/projects',
       '/team-allocations',
       '/daily-cost-engine',
       '/bom',
@@ -135,6 +134,15 @@ describe('Sidebar', () => {
 
       expect(hrefs()).toContain('/quotes');
       expect(hrefs()).not.toContain('/quotes/new');
+    });
+
+    it('should show Projects only to someone who manages projects', async () => {
+      expect(hrefs()).not.toContain('/projects');
+
+      await signIn(['project.manage']);
+
+      expect(component.canViewProjects()).toBe(true);
+      expect(hrefs()).toContain('/projects');
     });
   });
 

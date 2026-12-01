@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -13,6 +14,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Decimal } from 'decimal.js';
 import {
   EMPTY,
+  Observable,
   Subject,
   catchError,
   debounceTime,
@@ -24,8 +26,10 @@ import {
 import { CreatePartnerRequest, Partner, Site } from '../../../core/models/partner.model';
 import {
   CatalogueHit,
+  PdfLanguage,
   QuoteDetail,
   QuoteSaveResponse,
+  QuoteStatus,
   RevisionHead,
   UpdateQuoteRequest,
 } from '../../../core/models/quote.model';
@@ -64,6 +68,7 @@ import { QuoteTotals } from '../quote-totals/quote-totals';
 @Component({
   selector: 'app-quote-editor',
   imports: [
+    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
@@ -163,25 +168,83 @@ export class QuoteEditor {
     () => this.auth.hasPermission('quote.manage') && this.auth.hasPermission('quote.view_cost'),
   );
 
-  /** False once the quote has left the statuses in which it can be edited. */
+  /**
+   * Editing the next version of a sent (declined, expired) quote: the form is
+   * open, and saving creates the new version instead of changing this one.
+   */
+  readonly drafting = signal(false);
+
+  /**
+   * Whether the form is open: a new quote, a quote the server says may be
+   * changed in place (until it is sent), or a new version being drafted.
+   */
   readonly editable = computed(() => {
     const quote = this.quote();
-    if (!this.mayWrite()) return false;
-    return quote === null || this.options().editableStatuses.includes(quote.status);
+    if (quote === null) return this.mayWrite();
+    return quote.actions.edit || this.drafting();
+  });
+
+  /** Why a saved quote is shown read-only, as a translation key; null when it is not. */
+  readonly readOnlyReason = computed(() => {
+    const quote = this.quote();
+    if (quote === null || this.editable()) return null;
+    if (quote.actions.newVersion) return 'quotes.editor.lockedSent';
+    if (quote.status === 'ACCEPTED' || quote.status === 'CANCELLED') return 'quotes.editor.closed';
+    return 'quotes.editor.readOnly';
   });
 
   /**
-   * Approve / reject: waiting for approval, the user may approve, and it is
-   * not their own revision. The server enforces all three; this only hides
-   * buttons that would be refused.
+   * The form as it was when the quote was loaded, to tell unsaved changes.
+   * Compared by value: lines added from code do not mark a form dirty.
+   */
+  private readonly loaded = signal<string | null>(null);
+
+  /** Something was changed and not saved yet. */
+  readonly hasChanges = computed(() => {
+    this.formValue();
+    const loaded = this.loaded();
+    return loaded !== null && JSON.stringify(this.form.getRawValue()) !== loaded;
+  });
+
+  /** The language of a preview PDF (a sent quote's PDF keeps the language it was sent in). */
+  readonly pdfLanguage = signal<PdfLanguage>('sq');
+  readonly openingPdf = signal(false);
+
+  /** The PDF frozen when the current version was sent; null before. */
+  readonly frozenPdf = computed(() => this.quote()?.revision.pdf ?? null);
+
+  /** The status picked in the menu, waiting for its confirmation; null when none. */
+  readonly statusTarget = signal<QuoteStatus | null>(null);
+  /** For Sent: the language of the PDF the client gets. */
+  readonly sentLanguage = this.fb.nonNullable.control<PdfLanguage>('sq');
+  readonly statusNote = this.fb.nonNullable.control('', Validators.maxLength(1000));
+  /** Required when the target is Accepted. */
+  readonly orderRef = this.fb.nonNullable.control('', Validators.maxLength(80));
+  readonly orderRefMissing = signal(false);
+
+  /**
+   * For Accepted, which creates the project (and for a project created
+   * afterwards): who runs it — a user id as the select holds it — and the
+   * contract deadline.
+   */
+  readonly projectManager = this.fb.nonNullable.control('');
+  readonly contractDeadline = this.fb.nonNullable.control('');
+  readonly managerMissing = signal(false);
+  readonly deadlineProblem = signal<'required' | 'past' | null>(null);
+
+  /**
+   * Approve / reject: waiting for approval, the user may approve, and they
+   * did not save these figures last (the last editor, else the creator). The
+   * server enforces all three; this only hides buttons that would be refused.
    */
   readonly canDecide = computed(() => {
     const quote = this.quote();
+    if (quote === null) return false;
+    const lastSaver = quote.revision.updatedBy ?? quote.revision.createdBy;
     return (
-      quote !== null &&
       quote.status === 'PENDING_APPROVAL' &&
       this.options().canApprove &&
-      quote.revision.createdBy.id !== this.auth.currentUser()?.id
+      lastSaver.id !== this.auth.currentUser()?.id
     );
   });
 
@@ -196,6 +259,13 @@ export class QuoteEditor {
     // The options (which statuses are editable) and the session can land
     // after the quote, so access is re-applied whenever the answer changes.
     effect(() => this.applyAccess(this.editable()));
+
+    // The managers can land after the quote: offer its author once both are in.
+    effect(() => {
+      this.options();
+      this.quote();
+      untracked(() => this.preselectManager());
+    });
 
     this.partnerSearch
       .pipe(
@@ -261,6 +331,9 @@ export class QuoteEditor {
   private show(quote: QuoteDetail): void {
     this.quote.set(quote);
     this.rejecting.set(false);
+    this.drafting.set(false);
+    this.statusTarget.set(null);
+    this.resetProjectFields();
 
     this.lines.clear({ emitEvent: false });
     for (const line of quote.revision.lines) {
@@ -277,6 +350,7 @@ export class QuoteEditor {
 
     // The lines were just rebuilt, so they need the access applied again.
     this.applyAccess(this.editable());
+    this.loaded.set(JSON.stringify(this.form.getRawValue()));
 
     this.loadSites(quote.partner.id);
     this.quoteService.getRevisions(quote.id).subscribe({
@@ -421,9 +495,12 @@ export class QuoteEditor {
       return;
     }
 
+    // In place until the quote is sent; the next version while one is drafted.
     const body: UpdateQuoteRequest = { version: existing.version, ...header };
-    this.quoteService
-      .saveQuote(existing.id, body)
+    const request = this.drafting()
+      ? this.quoteService.saveNewVersion(existing.id, body)
+      : this.quoteService.editQuote(existing.id, body);
+    request
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (res) => {
@@ -432,6 +509,181 @@ export class QuoteEditor {
         },
         error: (err) => this.showError(err),
       });
+  }
+
+  // ---------- new version ----------
+
+  /** Opens the form of a sent quote to draft its next version. */
+  startNewVersion(): void {
+    if (!this.quote()?.actions.newVersion) return;
+    this.statusTarget.set(null);
+    this.drafting.set(true);
+  }
+
+  /** Drops the draft: the saved figures come back and the form locks again. */
+  discardNewVersion(): void {
+    const quote = this.quote();
+    this.error.set(null);
+    this.fieldIssues.set([]);
+    if (quote) this.show(quote);
+  }
+
+  /** "1.3" → "1.4": the version a draft will be saved as. */
+  nextVersion(): string {
+    const [major, minor] = (this.quote()?.revision.version ?? '1.0').split('.');
+    return `${major}.${Number(minor) + 1}`;
+  }
+
+  // ---------- status ----------
+
+  /** A status picked in the menu: opens its confirmation. */
+  pickStatus(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const target = select.value as QuoteStatus | '';
+    // The menu is an action, not a value: it always reads "Change status…".
+    select.value = '';
+    if (!target) return;
+    this.statusNote.reset('');
+    this.orderRef.reset('');
+    this.sentLanguage.reset('sq');
+    this.orderRefMissing.set(false);
+    if (target === 'ACCEPTED') this.resetProjectFields();
+    this.statusTarget.set(target);
+  }
+
+  cancelStatus(): void {
+    this.statusTarget.set(null);
+  }
+
+  confirmStatus(): void {
+    const quote = this.quote();
+    const target = this.statusTarget();
+    if (!quote || !target) return;
+
+    // Accepting creates the project: the order reference, the manager and the
+    // deadline are all needed, and every missing one is shown at once.
+    const accepting = target === 'ACCEPTED';
+    const orderRef = this.orderRef.value.trim();
+    const project = accepting ? this.projectFields() : null;
+    if (accepting && !orderRef) this.orderRefMissing.set(true);
+    if (accepting && (!orderRef || !project)) return;
+    if (this.statusNote.invalid || this.orderRef.invalid) return;
+
+    const note = this.statusNote.value.trim();
+    const sending = target === 'SENT';
+    const language = this.sentLanguage.value;
+    // Sent freezes the PDF the client gets, and it opens by itself. The tab is
+    // opened now, inside the click: one opened after the response is blocked.
+    const tab = sending ? this.quoteService.reserveTab() : null;
+
+    this.saving.set(true);
+    this.error.set(null);
+    this.fieldIssues.set([]);
+    this.quoteService
+      .changeStatus(quote.id, {
+        status: target,
+        version: quote.version,
+        ...(note ? { note } : {}),
+        ...(project ? { clientOrderRef: orderRef, ...project } : {}),
+        ...(sending ? { language } : {}),
+      })
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.toasts.success(res.message);
+          this.show(res.quote);
+          if (sending) this.showPdf(this.quoteService.openPdf(quote.id, language, tab));
+        },
+        error: (err) => {
+          tab?.close();
+          this.showError(err);
+        },
+      });
+  }
+
+  // ---------- project ----------
+
+  /** Empties the project fields, then offers the quote's author as manager. */
+  private resetProjectFields(): void {
+    this.projectManager.reset('');
+    this.contractDeadline.reset('');
+    this.managerMissing.set(false);
+    this.deadlineProblem.set(null);
+    this.preselectManager();
+  }
+
+  /** The quote's author, when they may run projects and nobody is picked yet. */
+  private preselectManager(): void {
+    const author = this.quote()?.createdBy.id;
+    if (author === undefined || this.projectManager.value !== '') return;
+    if (this.options().projectManagers.some((manager) => manager.id === author)) {
+      this.projectManager.setValue(String(author));
+    }
+  }
+
+  /** The manager and deadline as the server takes them, or null with the problems flagged. */
+  private projectFields(): { pmUserId: number; contractDeadline: string } | null {
+    const manager = this.projectManager.value;
+    const deadline = this.contractDeadline.value;
+    this.managerMissing.set(manager === '');
+    this.deadlineProblem.set(deadline === '' ? 'required' : deadline < this.today() ? 'past' : null);
+    if (this.managerMissing() || this.deadlineProblem() !== null) return null;
+    return { pmUserId: Number(manager), contractDeadline: deadline };
+  }
+
+  /** The project of a quote that was accepted without one. */
+  createProject(): void {
+    const quote = this.quote();
+    if (!quote?.actions.createProject) return;
+    const project = this.projectFields();
+    if (!project) return;
+
+    this.saving.set(true);
+    this.error.set(null);
+    this.fieldIssues.set([]);
+    this.quoteService
+      .createProject(quote.id, project)
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.toasts.success(res.message);
+          this.show(res.quote);
+        },
+        error: (err) => this.showError(err),
+      });
+  }
+
+  // ---------- PDF ----------
+
+  setPdfLanguage(event: Event): void {
+    this.pdfLanguage.set((event.target as HTMLSelectElement).value === 'en' ? 'en' : 'sq');
+  }
+
+  /** The current version's PDF: as sent once it was sent, else a preview. */
+  openPdf(): void {
+    const quote = this.quote();
+    if (!quote) return;
+    const lang = this.frozenPdf()?.language ?? this.pdfLanguage();
+    this.showPdf(this.quoteService.openPdf(quote.id, lang));
+  }
+
+  /** An earlier version's PDF, exactly as it was sent. */
+  openRevisionPdf(revision: RevisionHead): void {
+    const quote = this.quote();
+    if (!quote || !revision.pdf) return;
+    this.showPdf(this.quoteService.openRevisionPdf(quote.id, revision.id));
+  }
+
+  private showPdf(request: Observable<void>): void {
+    this.openingPdf.set(true);
+    request.pipe(finalize(() => this.openingPdf.set(false))).subscribe({
+      error: () => this.toasts.error(this.translate.instant('quotes.pdf.failed')),
+    });
+  }
+
+  /** "3f9a…c21e": enough of a SHA-256 to compare by eye. */
+  shortHash(hash: string): string {
+    return `${hash.slice(0, 8)}…${hash.slice(-8)}`;
   }
 
   /** A save below the minimum markup is a warning, held for approval or not. */

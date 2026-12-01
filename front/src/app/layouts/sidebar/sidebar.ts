@@ -50,6 +50,9 @@ export class Sidebar {
   /** "New quote" only for people who may create one. */
   readonly canWriteQuotes = computed(() => this.authService.hasPermission('quote.manage'));
 
+  /** The projects routes are guarded by this code. */
+  readonly canViewProjects = computed(() => this.authService.hasPermission('project.manage'));
+
   logout() {
     this.authService.logout().subscribe({
       // Navigate either way — a failed logout still clears the client session.

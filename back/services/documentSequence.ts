@@ -1,5 +1,9 @@
 import type { Prisma } from "../generated/prisma/client.js";
-import { PARTNER_SEQUENCE, QUOTE_SEQUENCE } from "../constants/quote.constants.js";
+import {
+  PARTNER_SEQUENCE,
+  PROJECT_SEQUENCE,
+  QUOTE_SEQUENCE,
+} from "../constants/quote.constants.js";
 
 /**
  * Gap-free document numbers.
@@ -51,6 +55,20 @@ export async function reserveQuoteNumber(
   year: number = new Date().getFullYear(),
 ): Promise<string> {
   const { prefix, number } = await reserve(tx, QUOTE_SEQUENCE.docType, year, QUOTE_SEQUENCE.prefix);
+  return `${prefix}-${year}-${pad(number)}`;
+}
+
+/** PRJ-2026-0001. The sequence restarts every calendar year. */
+export async function reserveProjectNumber(
+  tx: Prisma.TransactionClient,
+  year: number = new Date().getFullYear(),
+): Promise<string> {
+  const { prefix, number } = await reserve(
+    tx,
+    PROJECT_SEQUENCE.docType,
+    year,
+    PROJECT_SEQUENCE.prefix,
+  );
   return `${prefix}-${year}-${pad(number)}`;
 }
 

@@ -2,7 +2,20 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { Decimal } from "decimal.js";
 import { isLowMarkup, needsApproval, priceLine, totalise } from "./quotePricing.js";
-import { approvalOnSave, canTransition, isEditable, statusAfterSave } from "./quoteStatus.js";
+import type { QuoteStatus } from "../generated/prisma/enums.js";
+import {
+  MANUAL_TRANSITIONS,
+  QUOTE_TRANSITIONS,
+  approvalOnSave,
+  canCreateVersion,
+  canEditInPlace,
+  canTransition,
+  manualRefusal,
+  manualTargets,
+  quoteActions,
+  statusAfterEdit,
+  statusAfterSave,
+} from "./quoteStatus.js";
 
 /** Compare as fixed strings: a Decimal has no meaningful deepEqual. */
 const s = (value: Decimal | null, dp: number) => (value === null ? null : value.toFixed(dp));
@@ -209,12 +222,136 @@ describe("status transitions", () => {
     assert.equal(canTransition("DRAFT", "DRAFT"), true);
   });
 
-  it("treats closed quotes as final and not editable", () => {
-    for (const closed of ["ACCEPTED", "DECLINED", "EXPIRED", "CANCELLED"] as const) {
-      assert.equal(canTransition(closed, "DRAFT"), false);
-      assert.equal(isEditable(closed), false);
+  it("treats accepted and cancelled quotes as final", () => {
+    for (const closed of ["ACCEPTED", "CANCELLED"] as const) {
+      assert.deepEqual(QUOTE_TRANSITIONS[closed], []);
+      assert.equal(canEditInPlace(closed, false), false);
+      assert.equal(canCreateVersion(closed), false);
     }
-    assert.equal(isEditable("SENT"), false);
-    assert.equal(isEditable("READY_TO_SEND"), true);
+  });
+
+  it("lets declined and expired quotes go on only through a new version", () => {
+    for (const lost of ["DECLINED", "EXPIRED"] as const) {
+      assert.equal(canEditInPlace(lost, false), false);
+      assert.equal(canCreateVersion(lost), true);
+      assert.equal(canTransition(lost, "DRAFT"), true);
+      assert.deepEqual(MANUAL_TRANSITIONS[lost], []);
+    }
+  });
+
+  it("puts every status-menu move in the transition map", () => {
+    for (const [from, targets] of Object.entries(MANUAL_TRANSITIONS)) {
+      for (const to of targets) {
+        assert.equal(canTransition(from as QuoteStatus, to), true, `${from} -> ${to}`);
+      }
+    }
+  });
+});
+
+describe("editing in place and new versions", () => {
+  it("edits in place until the quote is sent", () => {
+    assert.equal(canEditInPlace("DRAFT", false), true);
+    assert.equal(canEditInPlace("PENDING_APPROVAL", false), true);
+    assert.equal(canEditInPlace("READY_TO_SEND", false), true);
+    assert.equal(canEditInPlace("SENT", true), false);
+  });
+
+  it("never edits a locked revision in place", () => {
+    assert.equal(canEditInPlace("DRAFT", true), false);
+  });
+
+  it("makes a new version only once the client has the offer", () => {
+    assert.equal(canCreateVersion("DRAFT"), false);
+    assert.equal(canCreateVersion("READY_TO_SEND"), false);
+    assert.equal(canCreateVersion("SENT"), true);
+  });
+
+  it("lands an edit where the approval check says, keeping a ready quote ready", () => {
+    assert.equal(statusAfterEdit("DRAFT", "PENDING"), "PENDING_APPROVAL");
+    assert.equal(statusAfterEdit("READY_TO_SEND", "PENDING"), "PENDING_APPROVAL");
+    assert.equal(statusAfterEdit("PENDING_APPROVAL", "NOT_REQUIRED"), "DRAFT");
+    assert.equal(statusAfterEdit("PENDING_APPROVAL", "APPROVED"), "DRAFT");
+    assert.equal(statusAfterEdit("DRAFT", "NOT_REQUIRED"), "DRAFT");
+    assert.equal(statusAfterEdit("READY_TO_SEND", "NOT_REQUIRED"), "READY_TO_SEND");
+    assert.equal(statusAfterEdit("READY_TO_SEND", "APPROVED"), "READY_TO_SEND");
+  });
+});
+
+describe("the status menu", () => {
+  const manager = { mayManage: true, mayAccept: false };
+  const admin = { mayManage: true, mayAccept: true };
+
+  it("offers each status its next steps", () => {
+    assert.deepEqual(manualTargets("DRAFT", "NOT_REQUIRED", admin), ["READY_TO_SEND", "SENT", "CANCELLED"]);
+    assert.deepEqual(manualTargets("READY_TO_SEND", "APPROVED", admin), ["DRAFT", "SENT", "CANCELLED"]);
+    assert.deepEqual(manualTargets("SENT", "NOT_REQUIRED", admin), ["ACCEPTED", "DECLINED", "EXPIRED", "CANCELLED"]);
+    for (const end of ["ACCEPTED", "DECLINED", "EXPIRED", "CANCELLED"] as const) {
+      assert.deepEqual(manualTargets(end, "NOT_REQUIRED", admin), []);
+    }
+  });
+
+  it("never lets a quote out without its approval", () => {
+    // Waiting: only cancelling; approve / reject are separate buttons.
+    assert.deepEqual(manualTargets("PENDING_APPROVAL", "PENDING", admin), ["CANCELLED"]);
+    // Rejected, back in draft: neither ready nor sent until fixed.
+    assert.deepEqual(manualTargets("DRAFT", "REJECTED", admin), ["CANCELLED"]);
+    assert.equal(manualRefusal("DRAFT", "SENT", "REJECTED", admin), "approvalFirst");
+    assert.equal(manualRefusal("DRAFT", "READY_TO_SEND", "PENDING", admin), "approvalFirst");
+  });
+
+  it("leaves Accepted to quote.accept", () => {
+    assert.deepEqual(manualTargets("SENT", "NOT_REQUIRED", manager), ["DECLINED", "EXPIRED", "CANCELLED"]);
+    assert.equal(manualRefusal("SENT", "ACCEPTED", "NOT_REQUIRED", manager), "noPermission");
+    // Accepting alone does not open the other targets.
+    assert.deepEqual(
+      manualTargets("SENT", "NOT_REQUIRED", { mayManage: false, mayAccept: true }),
+      ["ACCEPTED"],
+    );
+  });
+
+  it("refuses a move the menu does not offer", () => {
+    assert.equal(manualRefusal("DRAFT", "ACCEPTED", "NOT_REQUIRED", admin), "notAllowed");
+    assert.equal(manualRefusal("SENT", "DRAFT", "NOT_REQUIRED", admin), "notAllowed");
+  });
+});
+
+describe("what a viewer may do", () => {
+  const writer = { mayWrite: true, mayManage: true, mayAccept: false };
+  const reader = { mayWrite: false, mayManage: false, mayAccept: false };
+
+  it("offers the edit, the new version and the menu to a writer", () => {
+    assert.deepEqual(quoteActions({ status: "DRAFT", isLocked: false, approvalStatus: "NOT_REQUIRED", hasProject: false }, writer), {
+      createProject: false,
+      edit: true,
+      newVersion: false,
+      statuses: ["READY_TO_SEND", "SENT", "CANCELLED"],
+    });
+    assert.deepEqual(quoteActions({ status: "SENT", isLocked: true, approvalStatus: "NOT_REQUIRED", hasProject: false }, writer), {
+      createProject: false,
+      edit: false,
+      newVersion: true,
+      statuses: ["DECLINED", "EXPIRED", "CANCELLED"],
+    });
+  });
+
+  it("offers nothing to someone who may only read", () => {
+    assert.deepEqual(quoteActions({ status: "DRAFT", isLocked: false, approvalStatus: "NOT_REQUIRED", hasProject: false }, reader), {
+      createProject: false,
+      edit: false,
+      newVersion: false,
+      statuses: [],
+    });
+  });
+
+  it("offers the missing project of an accepted quote only to those who may accept", () => {
+    const accepted = { status: "ACCEPTED", isLocked: true, approvalStatus: "NOT_REQUIRED" } as const;
+    const acceptor = { mayWrite: true, mayManage: true, mayAccept: true };
+    assert.equal(quoteActions({ ...accepted, hasProject: false }, acceptor).createProject, true);
+    assert.equal(quoteActions({ ...accepted, hasProject: true }, acceptor).createProject, false);
+    assert.equal(quoteActions({ ...accepted, hasProject: false }, writer).createProject, false);
+    assert.equal(
+      quoteActions({ status: "SENT", isLocked: true, approvalStatus: "NOT_REQUIRED", hasProject: false }, acceptor).createProject,
+      false,
+    );
   });
 });

@@ -1,3 +1,129 @@
-<div>
-  <h1>{{ 'nav.projects' | translate }}</h1>
+<div class="min-h-screen bg-gray text-light-black flex flex-col">
+  <header
+    class="flex flex-wrap items-center gap-3 px-8 py-3 bg-white border-b border-card-border min-h-17.25"
+  >
+    <nav [attr.aria-label]="'common.breadcrumb' | translate" class="flex gap-2 text-muted">
+      <span class="text-light-black font-semibold">{{ 'projects.title' | translate }}</span>
+    </nav>
+  </header>
+
+  <main class="px-8 pt-7 pb-12 flex flex-col gap-5">
+    <div class="flex flex-col gap-1">
+      <h1 class="m-0">{{ 'projects.title' | translate }}</h1>
+      <p class="m-0 text-muted">{{ 'projects.list.subtitle' | translate }}</p>
+    </div>
+
+    @if (error(); as message) {
+      <app-error-message variant="banner" [message]="message" />
+    }
+
+    <section
+      aria-labelledby="projects-heading"
+      class="bg-white border border-card-border rounded-[14px]"
+    >
+      <div class="px-5 py-4 border-b border-card-border">
+        <h6 id="projects-heading" class="m-0">
+          {{ 'projects.list.heading' | translate }} <span class="text-muted">· {{ meta().total }}</span>
+        </h6>
+      </div>
+
+      <div class="flex flex-wrap gap-2 px-5 py-3 border-b border-card-border">
+        <input
+          type="search"
+          [attr.aria-label]="'projects.list.search' | translate"
+          [placeholder]="'projects.list.searchPlaceholder' | translate"
+          (input)="onSearch($event)"
+          class="h-10 flex-[2_1_260px] min-w-0 px-3 rounded-[9px] border border-input-border bg-white placeholder:text-muted focus:outline-none focus:border-primary"
+        />
+        <select
+          id="project-status-filter"
+          [attr.aria-label]="'projects.list.filterByStatus' | translate"
+          (change)="onStatus($event)"
+          class="h-10 flex-[1_1_180px] min-w-0 px-2 rounded-[9px] border border-input-border bg-white focus:outline-none focus:border-primary"
+        >
+          <option value="">{{ 'projects.list.allStatuses' | translate }} ({{ count('') }})</option>
+          @for (code of statuses; track code) {
+            <option [value]="code">{{ ('projects.status.' + code) | translate }} ({{ count(code) }})</option>
+          }
+        </select>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-200 border-collapse">
+          <thead>
+            <tr class="text-left text-muted text-[12px] font-bold uppercase tracking-wider">
+              <th class="py-2.5 pl-5 pr-2 border-b border-card-border">{{ 'projects.list.number' | translate }}</th>
+              <th class="py-2.5 px-2 border-b border-card-border">{{ 'projects.list.clientProject' | translate }}</th>
+              <th class="py-2.5 px-2 border-b border-card-border">{{ 'projects.list.manager' | translate }}</th>
+              <th class="py-2.5 px-2 border-b border-card-border">{{ 'projects.list.status' | translate }}</th>
+              <th class="py-2.5 px-2 border-b border-card-border">{{ 'projects.list.deadline' | translate }}</th>
+              <th class="py-2.5 pr-5 pl-2 border-b border-card-border">{{ 'projects.list.quote' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of projects(); track row.id) {
+              <tr>
+                <td class="py-2.5 pl-5 pr-2 border-b border-row-border whitespace-nowrap">
+                  <a [routerLink]="['/projects', row.id]" class="font-semibold text-link no-underline hover:underline">
+                    {{ row.projectNumber }}
+                  </a>
+                </td>
+                <td class="py-2.5 px-2 border-b border-row-border">
+                  <span class="flex flex-col">
+                    <span class="font-medium">{{ clientName(row) }}</span>
+                    <small class="text-muted">{{ row.title }}</small>
+                  </span>
+                </td>
+                <td class="py-2.5 px-2 border-b border-row-border text-muted-strong whitespace-nowrap">
+                  {{ row.manager.name }}
+                </td>
+                <td class="py-2.5 px-2 border-b border-row-border whitespace-nowrap">
+                  <span
+                    class="inline-flex items-center h-6 px-2.5 rounded-full font-semibold"
+                    [class]="statusClasses[row.status]"
+                  >
+                    <small>{{ ('projects.status.' + row.status) | translate }}</small>
+                  </span>
+                </td>
+                <td
+                  class="py-2.5 px-2 border-b border-row-border whitespace-nowrap numeric"
+                  [class.text-danger]="overdue(row)"
+                  [class.font-semibold]="overdue(row)"
+                  [attr.title]="overdue(row) ? ('projects.list.overdue' | translate) : null"
+                >
+                  {{ day(row.contractDeadline) }}
+                </td>
+                <td class="py-2.5 pr-5 pl-2 border-b border-row-border whitespace-nowrap">
+                  <a [routerLink]="['/quotes', row.quote.id]" class="text-link no-underline hover:underline">
+                    {{ row.quote.quoteNumber }}
+                  </a>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="px-5 py-8 text-center text-muted">
+                  {{
+                    (loading() ? 'common.loading' : filtered() ? 'projects.list.empty' : 'projects.list.emptyNone')
+                      | translate
+                  }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (meta().totalPages > 1) {
+        <div class="flex justify-end px-5 py-3 border-t border-card-border">
+          <app-pagination
+            [label]="'projects.list.pagesLabel' | translate"
+            [page]="meta().page"
+            [pageSize]="meta().pageSize"
+            [total]="meta().total"
+            (pageChange)="onPage($event)"
+          />
+        </div>
+      }
+    </section>
+  </main>
 </div>

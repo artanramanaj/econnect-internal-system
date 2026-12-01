@@ -1,10 +1,13 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, catchError, map, tap, throwError } from 'rxjs';
 import {
   CatalogueHit,
+  ChangeStatusRequest,
+  CreateProjectRequest,
   CreateQuoteRequest,
   EMPTY_QUOTE_OPTIONS,
+  PdfLanguage,
   QuoteDetailResponse,
   QuoteOptions,
   QuoteQuery,
@@ -93,9 +96,66 @@ export class QuoteService {
     return this.http.post<QuoteSaveResponse>('/api/quotes', data);
   }
 
-  /** A save, which creates the next revision (1.0 → 1.1). */
-  saveQuote(id: number, data: UpdateQuoteRequest): Observable<QuoteSaveResponse> {
+  /** Save changes: edits the current revision in place (until the quote is sent). */
+  editQuote(id: number, data: UpdateQuoteRequest): Observable<QuoteSaveResponse> {
     return this.http.put<QuoteSaveResponse>(`/api/quotes/${id}`, data);
+  }
+
+  /** Save as a new version: the next revision (1.0 → 1.1), once the client has the offer. */
+  saveNewVersion(id: number, data: UpdateQuoteRequest): Observable<QuoteSaveResponse> {
+    return this.http.post<QuoteSaveResponse>(`/api/quotes/${id}/revisions`, data);
+  }
+
+  /** The status menu: sent, declined, accepted… */
+  changeStatus(id: number, data: ChangeStatusRequest): Observable<QuoteSaveResponse> {
+    return this.http.post<QuoteSaveResponse>(`/api/quotes/${id}/status`, data);
+  }
+
+  /** The project of a quote that was accepted without one (accepting creates it). */
+  createProject(id: number, data: CreateProjectRequest): Observable<QuoteSaveResponse> {
+    return this.http.post<QuoteSaveResponse>(`/api/quotes/${id}/project`, data);
+  }
+
+  // ---------- PDF ----------
+
+  /**
+   * Opens a blank tab for a PDF. Must be called straight from a click, before
+   * any request: a tab opened later, in a response callback, is blocked as a
+   * popup. Fill it with `openPdf(…, tab)`.
+   */
+  reserveTab(): Window | null {
+    return window.open('', '_blank');
+  }
+
+  /**
+   * The quote's PDF in a new tab: the stored copy once the quote was sent,
+   * otherwise a preview in `lang`. Fetched as a blob through HttpClient, so
+   * the auth interceptor can refresh the session — a plain link would show
+   * raw 401 JSON once the access token expires.
+   */
+  openPdf(id: number, lang: PdfLanguage = 'sq', tab: Window | null = this.reserveTab()): Observable<void> {
+    return this.showPdf(`/api/quotes/${id}/pdf`, new HttpParams().set('lang', lang), tab);
+  }
+
+  /** An earlier version's PDF, exactly as it was sent. */
+  openRevisionPdf(id: number, revisionId: number): Observable<void> {
+    return this.showPdf(`/api/quotes/${id}/revisions/${revisionId}/pdf`, new HttpParams(), this.reserveTab());
+  }
+
+  private showPdf(url: string, params: HttpParams, tab: Window | null): Observable<void> {
+    return this.http.get(url, { params, responseType: 'blob' }).pipe(
+      map((blob) => {
+        const objectUrl = URL.createObjectURL(blob);
+        if (tab) tab.location.href = objectUrl;
+        else window.open(objectUrl, '_blank');
+        // Long enough for the slowest viewer to have loaded it.
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      }),
+      catchError((err) => {
+        tab?.close();
+        return throwError(() => err);
+      }),
+    );
   }
 
   approve(id: number): Observable<QuoteSaveResponse> {

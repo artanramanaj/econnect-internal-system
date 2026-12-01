@@ -418,7 +418,12 @@
       "versionCount": "{{count}} versions",
       "versionCountOne": "{{count}} version",
       "empty": "No quotes match these filters.",
-      "pagesLabel": "Quote pages"
+      "pagesLabel": "Quote pages",
+      "actions": "Actions",
+      "edit": "Edit",
+      "view": "View",
+      "editQuote": "Edit quote {{number}}",
+      "viewQuote": "View quote {{number}}"
     },
     "editor": {
       "details": "Quote details",
@@ -445,7 +450,15 @@
       "numberOnSave": "The quote number is assigned when you save.",
       "savedBy": "saved by {{name}}, {{when}}",
       "fixFields": "Please correct the highlighted fields.",
-      "readOnly": "This quote can no longer be edited here."
+      "readOnly": "You can view this quote, but not change it.",
+      "saveChanges": "Save changes",
+      "newVersion": "New version",
+      "discard": "Discard",
+      "draftingVersion": "Drafting version {{next}}. Saving keeps version {{current}} exactly as the client received it.",
+      "editedBy": "edited by {{name}}, {{when}}",
+      "lockedSent": "Sent to the client, so this version can no longer be changed. Use “New version” to change the offer.",
+      "closed": "This quote is closed and can no longer be changed.",
+      "orderRef": "Order ref. {{ref}}"
     },
     "newClient": {
       "open": "New client",
@@ -525,10 +538,110 @@
       "confirmReject": "Reject quote",
       "rejectedBy": "Rejected by {{name}}"
     },
+    "statusMenu": {
+      "label": "Change status",
+      "placeholder": "Change status…",
+      "saveFirst": "Save or discard your changes before changing the status.",
+      "heading": "Change the status to “{{status}}”",
+      "sentLocks": "Once sent, this version is locked: later changes go into a new version.",
+      "orderRef": "Client’s order reference",
+      "orderRefRequired": "Enter the client’s order reference",
+      "note": "Note (optional)",
+      "confirm": "Change status",
+      "pdfLanguage": "Language of the client’s PDF",
+      "sentPdf": "The PDF is generated now, stored unchanged for good, and opens in a new tab."
+    },
+    "history": {
+      "heading": "Status history",
+      "created": "Created"
+    },
+    "pdf": {
+      "button": "PDF",
+      "language": "PDF language",
+      "preview": "Preview of the PDF: marked PREVIEW until the quote is sent",
+      "savedOnly": "The PDF shows the last saved figures; save your changes first to include them.",
+      "frozen": "The PDF the client received ({{language}}) · SHA-256 {{hash}}",
+      "openFor": "PDF of quote {{number}}",
+      "failed": "The PDF could not be opened. Try again.",
+      "languages": {
+        "sq": "Shqip",
+        "en": "English"
+      }
+    },
     "versions": {
       "heading": "Versions",
       "current": "Current",
-      "note": "Every save creates a new version; earlier versions are never changed."
+      "note": "“Save changes” updates the current version until the quote is sent; after that, changes go into a new version. Earlier versions are never changed.",
+      "edited": "edited by {{name}}, {{when}}",
+      "pdfOf": "PDF of version {{version}}"
+    },
+    "project": {
+      "link": "Project {{number}}",
+      "acceptCreates": "Accepting creates the project: its budgets and bill of materials are taken from this version.",
+      "missing": "This quote was accepted without a project. Choose who manages it and its deadline to create it.",
+      "create": "Create project",
+      "manager": "Project manager",
+      "chooseManager": "Choose a project manager…",
+      "managerRequired": "Choose the project manager",
+      "deadline": "Contract deadline",
+      "deadlineRequired": "Enter the contract deadline",
+      "deadlinePast": "The contract deadline cannot be before today"
+    }
+  },
+  "projects": {
+    "title": "Projects",
+    "status": {
+      "PLANNING": "Planning",
+      "SCHEDULED": "Scheduled",
+      "IN_PROGRESS": "In progress",
+      "ON_HOLD": "On hold",
+      "COMPLETED": "Completed",
+      "CLOSED": "Closed",
+      "CANCELLED": "Cancelled"
+    },
+    "list": {
+      "subtitle": "A project is created when its quote is accepted.",
+      "heading": "Projects",
+      "search": "Search projects",
+      "searchPlaceholder": "Project no., quote no., client or project name",
+      "filterByStatus": "Filter by status",
+      "allStatuses": "All statuses",
+      "number": "Project no.",
+      "clientProject": "Client · project",
+      "manager": "Project manager",
+      "status": "Status",
+      "deadline": "Contract deadline",
+      "quote": "Quote",
+      "overdue": "Past the contract deadline",
+      "empty": "No projects match.",
+      "emptyNone": "No projects yet. Accepting a quote creates its project.",
+      "pagesLabel": "Project pages"
+    },
+    "detail": {
+      "details": "Project details",
+      "client": "Client",
+      "site": "Site",
+      "noSite": "No site",
+      "manager": "Project manager",
+      "deadline": "Contract deadline",
+      "orderRef": "Client’s order reference",
+      "acceptedBy": "Accepted by {{name}}, {{when}}",
+      "quote": "Quote",
+      "sentPdf": "PDF sent to the client",
+      "budgets": "Budgets (cost) — internal",
+      "equipmentBudget": "Equipment",
+      "serviceBudget": "Services",
+      "totalBudget": "Total",
+      "budgetsNote": "What the accepted quote’s lines cost eConnect: product lines for equipment, service lines for services.",
+      "bom": "Bill of materials",
+      "bomNote": "The accepted quote’s product lines, copied",
+      "bomEmpty": "The accepted quote has no product lines.",
+      "code": "Code",
+      "description": "Description",
+      "quantity": "Qty",
+      "unit": "Unit",
+      "unitCost": "Unit cost",
+      "lineCost": "Cost"
     }
   },
   "units": {

@@ -28,16 +28,35 @@ phone or a signed order, which a person records.
    - **An approver** (admin, super admin): the save is not held. They get a warning, and the
      revision is recorded as approved by them at save time.
 
-   The rule follows the person saving that revision, not the quote's author. Any edit after
-   approval clears it and re-runs the check.
-4. **PDF.** The PDF is generated, stored with its SHA-256, and the revision is locked.
+   The rule follows whoever saved the figures last (the revision's last in-place editor, else
+   its creator), not the quote's author. Any edit after approval clears it and re-runs the
+   check.
+4. **PDF.** The PDF is generated, stored with its SHA-256, and the revision is locked. Built
+   (`back/services/quotePdf.ts`, pdfmake): a PDF button renders the current version on
+   demand, in Albanian or English, with a PREVIEW mark until the quote is sent. Marking it
+   Sent renders it once more without the mark, in the language picked, stores it under
+   `uploads/quotes` with its SHA-256 on the revision (`pdf_file`, `pdf_sha256`), and locks
+   the revision; from then on that stored file is served, never regenerated. The PDF never
+   shows cost or markup. eConnect's own details on it come from `app_settings`
+   (`company.*`), set with `npm run setting -- company.iban "…"` in `back/`.
 5. **Outside EMS.** The PDF goes to the client by email or on paper; the client replies
    however clients reply.
 6. **Acceptance.** A person marks the revision accepted, types the client's order reference
-   and attaches whatever the client sent.
-7. **Project.** EMS creates the project automatically, in that same transaction.
+   and attaches whatever the client sent. Built, except the attachment: Accepted (status
+   menu, `quote.accept`) asks for the order reference, the project manager and the contract
+   deadline.
+7. **Project.** EMS creates the project automatically, in that same transaction. Built
+   (`back/services/projectService.ts`): the acceptance and its project succeed or fail
+   together. The project gets a gap-free number (`PRJ-YYYY-NNNN`), a manager (an active user
+   holding `project.manage`), the deadline, two **cost** budgets (equipment = the cost of the
+   accepted revision's product lines, services = the cost of its service lines; see
+   `projectFigures.ts`) and a bill of materials that copies the product lines. One project
+   per quote. The Projects list and project page are read-only so far; a user holding
+   `project.manage` only as OWN sees only the projects they manage, and budgets and unit
+   costs need `project.view_cost`.
 
-Steps 1–3 are built. Steps 4–7 are not yet.
+Steps 1–7 are built, except attaching the client's document on acceptance. Planning, team
+members and change orders on a project are not built yet.
 
 ### Rules that hold everywhere in quoting
 
@@ -45,8 +64,12 @@ Steps 1–3 are built. Steps 4–7 are not yet.
   a client can also be a supplier. The UI says "client" where it means a customer.
 - **Lines belong to a revision, never to a quote.** A quote always has at least revision 1.0,
   created in the same transaction as the quote.
-- **A save creates the next revision** (1.0 → 1.1 → 1.2). Earlier revisions are never
-  modified; exactly one has `is_current = true`.
+- **Edit in place until sent; a new version after.** "Save changes" edits the current
+  revision in place while the quote is `DRAFT`, `PENDING_APPROVAL` or `READY_TO_SEND`. Marking
+  it `SENT` locks the revision: the client holds those figures. From `SENT`, `DECLINED` or
+  `EXPIRED` a change is a new version (1.0 → 1.1), which goes back to `DRAFT` (or
+  `PENDING_APPROVAL`). Earlier revisions are never modified; exactly one has
+  `is_current = true`.
 - **Lines copy, they do not reference.** `sku`, `description`, `unit_cost` and `vat_rate` are
   copied onto the line when it is created, so later catalogue or VAT changes cannot alter a
   saved quote. `item_id` is nullable: free lines have no catalogue item.
@@ -60,4 +83,6 @@ Steps 1–3 are built. Steps 4–7 are not yet.
   `document_sequences` with `SELECT … FOR UPDATE` inside the creating transaction. Never a
   Postgres sequence — those skip numbers on rollback.
 - **Status changes go through `back/services/quoteStatus.ts`**, the one transition map. No
-  controller compares statuses on its own.
+  controller compares statuses on its own. The status menu offers only `MANUAL_TRANSITIONS`,
+  and never lets a quote become ready or sent while its approval is pending or rejected.
+  Every status change is written to `quote_status_changes` (who, when, from, to, note).
