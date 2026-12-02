@@ -54,7 +54,7 @@ import {
 } from '../quote-form';
 import { QuoteLines } from '../quote-lines/quote-lines';
 import { needsApproval } from '../quote-pricing';
-import { STATUS_CLASSES, shortPercent } from '../quote-status';
+import { STATUS_CLASSES, shortPercent } from '../../../shared/quote-status';
 import { QuoteTotals } from '../quote-totals/quote-totals';
 
 /**

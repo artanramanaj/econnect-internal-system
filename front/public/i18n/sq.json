@@ -644,6 +644,65 @@
       "lineCost": "Kostoja"
     }
   },
+  "dashboard": {
+    "title": "Pasqyra e shitjeve",
+    "scope": {
+      "ALL": "të gjithë përdoruesit e shitjes",
+      "OWN": "ofertat tuaja"
+    },
+    "exclVat": "shumat pa TVSH",
+    "noAccess": "Ende nuk ka asgjë në panelin tuaj. Shifrat e shitjeve shfaqen këtu për ata që kanë qasje në raportet e shitjeve.",
+    "quoteCount": "{{count}} oferta",
+    "quoteCountOne": "{{count}} ofertë",
+    "version": "v{{version}}",
+    "kpi": {
+      "created": "Oferta të krijuara",
+      "createdUp": "+{{count}} krahasuar me muajin e kaluar",
+      "createdDown": "−{{count}} krahasuar me muajin e kaluar",
+      "createdSame": "Njësoj si muajin e kaluar",
+      "awaiting": "Të dërguara, në pritje të përgjigjes",
+      "awaitingNone": "Asnjë ofertë nuk pret përgjigje",
+      "oldest": "më e vjetra {{days}} ditë",
+      "oldestOne": "më e vjetra {{days}} ditë",
+      "oldestToday": "më e vjetra e dërguar sot",
+      "accepted": "Të pranuara këtë muaj",
+      "winRate": "shkalla e suksesit {{rate}}%",
+      "markup": "Marzhi mesatar (të pranuara)",
+      "markupSub": "Llogaritur mbi çmimin e kostos"
+    },
+    "chart": {
+      "title": "Të ofruara kundrejt të pranuarave",
+      "subtitle": "6 muajt e fundit · mijë € pa TVSH",
+      "quoted": "Të ofruara",
+      "accepted": "Të pranuara",
+      "label": "Vlera e ofruar dhe e pranuar në secilin nga 6 muajt e fundit",
+      "month": "{{month}}: të ofruara {{quoted}}, të pranuara {{accepted}}",
+      "empty": "Asgjë nuk është dërguar apo pranuar në këta muaj."
+    },
+    "byStatus": {
+      "title": "Ofertat sipas statusit",
+      "subtitle": "Krijuar këtë muaj",
+      "empty": "Këtë muaj nuk është krijuar asnjë ofertë."
+    },
+    "recent": {
+      "title": "Ofertat e fundit",
+      "viewAll": "Shiko të gjitha",
+      "total": "Totali",
+      "empty": "Ende nuk ka oferta."
+    },
+    "waiting": {
+      "title": "Të pranuara — në pritje të menaxherit",
+      "subtitle": "Caktoni një menaxher projekti për ta nisur projektin",
+      "assign": "Cakto menaxherin",
+      "assignFor": "Cakto menaxherin e projektit për ofertën {{number}}",
+      "empty": "Asnjë ofertë e pranuar nuk pret menaxher projekti."
+    },
+    "top": {
+      "title": "Produktet kryesore · TM{{quarter}}",
+      "subtitle": "Sipas vlerës në ofertat e pranuara këtë tremujor",
+      "empty": "Ende nuk ka produkte në oferta të pranuara këtë tremujor."
+    }
+  },
   "units": {
     "pcs": "Copë",
     "m": "Metra",

@@ -12,7 +12,7 @@
     "tokens": "tsx scripts/show-tokens.ts",
     "setting": "tsx scripts/set-setting.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test services/quotePricing.test.ts services/quotePdf.test.ts services/projectFigures.test.ts"
+    "test": "tsx --test services/quotePricing.test.ts services/quotePdf.test.ts services/projectFigures.test.ts services/dashboardFigures.test.ts"
   },
   "keywords": [],
   "author": "",

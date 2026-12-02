@@ -1,0 +1,94 @@
+<section
+  aria-labelledby="recent-quotes-heading"
+  class="bg-white border border-card-border rounded-[14px] pt-5.5 pb-2"
+>
+  <div class="flex justify-between items-center px-5.5 pb-3.5">
+    <h6 id="recent-quotes-heading" class="m-0">{{ 'dashboard.recent.title' | translate }}</h6>
+    @if (canOpen()) {
+      <a routerLink="/quotes" class="text-[14px] font-semibold text-link no-underline hover:underline">
+        {{ 'dashboard.recent.viewAll' | translate }}
+      </a>
+    }
+  </div>
+
+  <!-- A wide table scrolls inside the card. Without the containment its
+       minimum width would count towards the page's and widen that instead. -->
+  <div class="overflow-x-auto contain-inline-size">
+    <table class="w-full min-w-140 border-collapse">
+      <thead>
+        <!-- Every column but the client is as wide as what it holds (w-px), so
+             the spare width goes to the names, which are what wraps. -->
+        <tr class="text-left text-muted">
+          <th class="w-px py-2.5 pl-5.5 pr-2 font-bold whitespace-nowrap border-b border-card-border">
+            {{ 'quotes.list.number' | translate }}
+          </th>
+          <th class="py-2.5 px-2 font-bold border-b border-card-border">
+            {{ 'quotes.list.clientProject' | translate }}
+          </th>
+          <th class="w-px py-2.5 px-2 font-bold whitespace-nowrap border-b border-card-border">
+            {{ 'quotes.list.date' | translate }}
+          </th>
+          <th class="w-px py-2.5 px-2 font-bold whitespace-nowrap border-b border-card-border text-right">
+            {{ 'dashboard.recent.total' | translate }}
+          </th>
+          <th class="w-px py-2.5 pl-4 pr-5.5 font-bold whitespace-nowrap border-b border-card-border">
+            {{ 'quotes.list.status' | translate }}
+          </th>
+        </tr>
+      </thead>
+
+      <tbody>
+        @for (quote of quotes(); track quote.id) {
+          <tr>
+            <td class="py-3 pl-5.5 pr-2 border-b border-row-border whitespace-nowrap">
+              @if (canOpen()) {
+                <a
+                  [routerLink]="['/quotes', quote.id]"
+                  class="font-semibold text-link no-underline hover:underline"
+                >
+                  {{ quote.quoteNumber }}
+                </a>
+              } @else {
+                <span class="font-semibold">{{ quote.quoteNumber }}</span>
+              }
+              @if (quote.version) {
+                <br />
+                <small class="text-muted">{{ 'quotes.list.version' | translate: { version: quote.version } }}</small>
+              }
+            </td>
+
+            <td class="py-3 px-2 border-b border-row-border">
+              <span class="flex flex-col">
+                <span class="font-medium">{{ quote.client }}</span>
+                <small class="text-muted">{{ quote.title }}</small>
+              </span>
+            </td>
+
+            <td class="py-3 px-2 border-b border-row-border text-muted-strong whitespace-nowrap numeric">
+              {{ day(quote.createdAt) }}
+            </td>
+
+            <td class="py-3 px-2 border-b border-row-border text-right numeric whitespace-nowrap">
+              {{ quote.subtotal | money }}
+            </td>
+
+            <td class="py-3 pl-4 pr-5.5 border-b border-row-border whitespace-nowrap">
+              <span
+                class="inline-flex items-center h-6 px-2.5 rounded-full font-semibold"
+                [class]="statusClasses[quote.status]"
+              >
+                <small>{{ ('quotes.status.' + quote.status) | translate }}</small>
+              </span>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="px-5.5 py-8 text-center text-muted">
+              {{ 'dashboard.recent.empty' | translate }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

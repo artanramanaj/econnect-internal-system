@@ -67,6 +67,12 @@
   --color-table-head: #f7f8f9;
   --color-row-border: #efefef;
 
+  /* Dashboard: the two series of "Quoted vs accepted" (a pair checked to stay
+     apart for colour-blind readers), and a row on the dark "waiting" panel */
+  --color-chart-quoted: #0089c2;
+  --color-chart-accepted: #d9822b;
+  --color-panel-row: #1d3253;
+
   --text-h1: 2.75rem;
   --text-h1--line-height: 1.2;
 

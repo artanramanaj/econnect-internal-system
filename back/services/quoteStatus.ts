@@ -76,6 +76,12 @@ export const MANUAL_TRANSITIONS: Readonly<Record<QuoteStatus, readonly QuoteStat
   CANCELLED: [],
 };
 
+/**
+ * How a sent quote ends: the client accepts, declines, or gives no answer in
+ * time. The dashboard's win rate is the share of these that are ACCEPTED.
+ */
+export const OUTCOME_STATUSES: readonly QuoteStatus[] = ["ACCEPTED", "DECLINED", "EXPIRED"];
+
 /** Targets that would let a quote out without its approval. */
 const NEEDS_CLEARED_APPROVAL: readonly QuoteStatus[] = ["READY_TO_SEND", "SENT"];
 

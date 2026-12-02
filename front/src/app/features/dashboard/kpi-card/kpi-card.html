@@ -1,0 +1,18 @@
+<!-- Three rows shared with the cards beside it (subgrid): when one card's label
+     wraps onto a second line, the figures still sit on one line across the row. -->
+<article
+  class="row-span-3 grid grid-rows-subgrid gap-y-2 bg-white border border-card-border rounded-[14px] p-5"
+>
+  <p class="m-0 text-muted font-medium">{{ label() }}</p>
+  <!-- A span, not a p: the dense type scale fixes a paragraph at 14px. -->
+  <span data-kpi-value class="block text-[32px] leading-tight font-semibold tracking-tight wrap-break-word">
+    {{ value() }}
+  </span>
+  <p
+    data-kpi-sub
+    class="m-0"
+    [class]="tone() === 'up' ? 'text-success' : tone() === 'down' ? 'text-danger' : 'text-muted'"
+  >
+    <ng-content />
+  </p>
+</article>

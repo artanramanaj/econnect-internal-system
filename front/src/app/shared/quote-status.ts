@@ -1,8 +1,9 @@
-import { QuoteStatus } from '../../core/models/quote.model';
+import { QuoteStatus } from '../core/models/quote.model';
 
 /**
- * Pill colours per status, shared by the list and the editor. Waiting states
- * are amber, sendable/sent blue, won green, lost red, the rest neutral.
+ * Pill colours per status, shared by the quotes list, the editor and the
+ * dashboard. Waiting states are amber, sendable/sent blue, won green, lost
+ * red, the rest neutral.
  */
 export const STATUS_CLASSES: Record<QuoteStatus, string> = {
   DRAFT: 'bg-grp-user-bg text-grp-user-fg',

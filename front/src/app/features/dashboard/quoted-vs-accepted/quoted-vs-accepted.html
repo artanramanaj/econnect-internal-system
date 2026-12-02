@@ -1,0 +1,98 @@
+<section
+  aria-labelledby="quoted-vs-accepted-heading"
+  class="h-full bg-white border border-card-border rounded-[14px] p-5.5 flex flex-col gap-4.5"
+>
+  <div class="flex flex-wrap justify-between gap-3">
+    <div>
+      <h6 id="quoted-vs-accepted-heading" class="m-0">{{ 'dashboard.chart.title' | translate }}</h6>
+      <p class="m-0 mt-1 text-muted">{{ 'dashboard.chart.subtitle' | translate }}</p>
+    </div>
+    <!-- Always there with two series: which colour is which never rests on a guess. -->
+    <ul class="list-none m-0 p-0 flex items-center gap-4.5 text-muted-strong">
+      <li class="flex items-center gap-1.5">
+        <span aria-hidden="true" class="w-2.5 h-2.5 rounded-[3px] bg-chart-quoted"></span>
+        <small>{{ 'dashboard.chart.quoted' | translate }}</small>
+      </li>
+      <li class="flex items-center gap-1.5">
+        <span aria-hidden="true" class="w-2.5 h-2.5 rounded-[3px] bg-chart-accepted"></span>
+        <small>{{ 'dashboard.chart.accepted' | translate }}</small>
+      </li>
+    </ul>
+  </div>
+
+  <!-- 240px: 40px of headroom above bars that are at most 200px tall. -->
+  <div
+    role="group"
+    [attr.aria-label]="'dashboard.chart.label' | translate"
+    class="relative h-60 pt-10 px-2 border-b border-input-border"
+  >
+    <div class="relative h-full flex items-end gap-[6%]">
+      <!-- The tallest bar and half of it: solid hairlines, a shade off the card. -->
+      <div aria-hidden="true" class="absolute inset-x-0 top-0 border-t border-row-border"></div>
+      <div aria-hidden="true" class="absolute inset-x-0 top-1/2 border-t border-row-border"></div>
+
+      @if (empty()) {
+        <p class="absolute inset-0 m-0 flex items-center justify-center text-center text-muted">
+          {{ 'dashboard.chart.empty' | translate }}
+        </p>
+      }
+
+      @for (m of bars(); track m.month; let first = $first; let last = $last) {
+        <!-- The whole column is the hover and focus target, not just the bars. -->
+        <div
+          role="img"
+          tabindex="0"
+          data-month
+          [attr.aria-label]="
+            'dashboard.chart.month'
+              | translate
+                : { month: monthLong(m.month), quoted: (m.quoted | money), accepted: (m.accepted | money) }
+          "
+          class="group relative flex-1 h-full flex items-end justify-center gap-0.5 rounded-sm focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          <div
+            data-bar="quoted"
+            class="w-[38%] max-w-6 rounded-t-sm bg-chart-quoted group-hover:brightness-110 group-focus-visible:brightness-110"
+            [style.height.%]="m.quotedPct"
+          ></div>
+          <div
+            data-bar="accepted"
+            class="w-[38%] max-w-6 rounded-t-sm bg-chart-accepted group-hover:brightness-110 group-focus-visible:brightness-110"
+            [style.height.%]="m.acceptedPct"
+          ></div>
+
+          <!-- The exact amounts. Kept inside the card at either end of the row. -->
+          <div
+            aria-hidden="true"
+            class="hidden group-hover:block group-focus-visible:block absolute bottom-full z-10 mb-1 px-3 py-2 rounded-lg bg-dark-blue text-white whitespace-nowrap pointer-events-none"
+            [class]="first ? 'left-0' : last ? 'right-0' : 'left-1/2 -translate-x-1/2'"
+          >
+            <small class="block text-sidebar-muted first-letter:uppercase">{{ monthLong(m.month) }}</small>
+            <span class="mt-1 flex items-center gap-2 text-[13px]">
+              <span class="w-3 h-0.5 rounded-full bg-chart-quoted"></span>
+              <span class="font-semibold numeric">{{ m.quoted | money }}</span>
+              <span class="text-sidebar-muted">{{ 'dashboard.chart.quoted' | translate }}</span>
+            </span>
+            <span class="mt-0.5 flex items-center gap-2 text-[13px]">
+              <span class="w-3 h-0.5 rounded-full bg-chart-accepted"></span>
+              <span class="font-semibold numeric">{{ m.accepted | money }}</span>
+              <span class="text-sidebar-muted">{{ 'dashboard.chart.accepted' | translate }}</span>
+            </span>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Month, then quoted / accepted in thousand €: the figures without the bars. -->
+  <div aria-hidden="true" class="flex gap-[6%] px-2 -mt-2.5">
+    @for (m of bars(); track m.month) {
+      <div class="flex-1 min-w-0 text-center leading-snug">
+        <small class="block text-muted">{{ monthShort(m.month) }}</small>
+        <small data-values class="block text-light-black font-semibold numeric whitespace-nowrap">
+          {{ thousands(m.quoted) }} / {{ thousands(m.accepted) }}
+        </small>
+      </div>
+    }
+  </div>
+</section>

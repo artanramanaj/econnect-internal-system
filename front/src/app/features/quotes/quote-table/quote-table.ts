@@ -13,7 +13,7 @@ import {
 import { LanguageService } from '../../../core/services/language.service';
 import { Pagination } from '../../../shared/components/pagination/pagination';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
-import { STATUS_CLASSES, shortPercent } from '../quote-status';
+import { STATUS_CLASSES, shortPercent } from '../../../shared/quote-status';
 
 /** The list's exact-match filters. The search box travels separately: it is debounced. */
 export interface QuoteFilters {

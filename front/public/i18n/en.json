@@ -644,6 +644,65 @@
       "lineCost": "Cost"
     }
   },
+  "dashboard": {
+    "title": "Sales overview",
+    "scope": {
+      "ALL": "all sales users",
+      "OWN": "your quotes"
+    },
+    "exclVat": "amounts excl. VAT",
+    "noAccess": "There is nothing on your dashboard yet. Sales figures appear here for people with access to sales reports.",
+    "quoteCount": "{{count}} quotes",
+    "quoteCountOne": "{{count}} quote",
+    "version": "v{{version}}",
+    "kpi": {
+      "created": "Quotes created",
+      "createdUp": "+{{count}} compared with last month",
+      "createdDown": "−{{count}} compared with last month",
+      "createdSame": "Same as last month",
+      "awaiting": "Sent, awaiting answer",
+      "awaitingNone": "No quote is waiting for an answer",
+      "oldest": "oldest {{days}} days",
+      "oldestOne": "oldest {{days}} day",
+      "oldestToday": "oldest sent today",
+      "accepted": "Accepted this month",
+      "winRate": "win rate {{rate}}%",
+      "markup": "Average markup (accepted)",
+      "markupSub": "Calculated on cost price"
+    },
+    "chart": {
+      "title": "Quoted vs accepted",
+      "subtitle": "Last 6 months · thousand € excl. VAT",
+      "quoted": "Quoted",
+      "accepted": "Accepted",
+      "label": "The value quoted and accepted in each of the last 6 months",
+      "month": "{{month}}: quoted {{quoted}}, accepted {{accepted}}",
+      "empty": "Nothing was sent or accepted in these months."
+    },
+    "byStatus": {
+      "title": "Quotes by status",
+      "subtitle": "Created this month",
+      "empty": "No quotes were created this month."
+    },
+    "recent": {
+      "title": "Recent quotes",
+      "viewAll": "View all",
+      "total": "Total",
+      "empty": "No quotes yet."
+    },
+    "waiting": {
+      "title": "Accepted — waiting for a PM",
+      "subtitle": "Assign a project manager to start the project",
+      "assign": "Assign PM",
+      "assignFor": "Assign a project manager to quote {{number}}",
+      "empty": "No accepted quote is waiting for a project manager."
+    },
+    "top": {
+      "title": "Top products · Q{{quarter}}",
+      "subtitle": "By value on quotes accepted this quarter",
+      "empty": "No products on accepted quotes this quarter yet."
+    }
+  },
   "units": {
     "pcs": "Pieces",
     "m": "Metres",

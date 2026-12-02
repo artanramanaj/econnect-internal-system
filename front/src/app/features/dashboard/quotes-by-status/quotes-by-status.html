@@ -1,0 +1,34 @@
+<section
+  aria-labelledby="quotes-by-status-heading"
+  class="h-full bg-white border border-card-border rounded-[14px] p-5.5 flex flex-col gap-4"
+>
+  <div>
+    <h6 id="quotes-by-status-heading" class="m-0">{{ 'dashboard.byStatus.title' | translate }}</h6>
+    <p class="m-0 mt-1 text-muted">
+      {{ 'dashboard.byStatus.subtitle' | translate }} ·
+      {{ (total() === 1 ? 'dashboard.quoteCountOne' : 'dashboard.quoteCount') | translate: { count: total() } }}
+    </p>
+  </div>
+
+  <ul class="list-none m-0 p-0 flex flex-col gap-4">
+    @for (row of rows(); track row.status) {
+      <li class="flex flex-col gap-1.5">
+        <div class="flex justify-between items-center">
+          <span
+            class="inline-flex items-center h-6 px-2.5 rounded-full font-semibold"
+            [class]="statusClasses[row.status]"
+          >
+            <small>{{ ('quotes.status.' + row.status) | translate }}</small>
+          </span>
+          <span data-count class="font-semibold numeric text-[14px]">{{ row.count }}</span>
+        </div>
+        <!-- One colour for every row: the pill says which status, the bar only how many. -->
+        <div aria-hidden="true" class="h-2 rounded-full bg-gray">
+          <div data-bar class="h-2 rounded-full bg-chart-quoted" [style.width.%]="row.pct"></div>
+        </div>
+      </li>
+    } @empty {
+      <li class="py-4 text-center text-muted text-[14px]">{{ 'dashboard.byStatus.empty' | translate }}</li>
+    }
+  </ul>
+</section>

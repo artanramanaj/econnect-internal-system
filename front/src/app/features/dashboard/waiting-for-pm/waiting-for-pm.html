@@ -1,0 +1,41 @@
+<section
+  aria-labelledby="waiting-for-pm-heading"
+  class="bg-dark-blue text-white rounded-[14px] p-5.5 flex flex-col gap-3.5"
+>
+  <div>
+    <h6 id="waiting-for-pm-heading" class="m-0">{{ 'dashboard.waiting.title' | translate }}</h6>
+    <p class="m-0 mt-1 text-sidebar-muted">{{ 'dashboard.waiting.subtitle' | translate }}</p>
+  </div>
+
+  <ul class="list-none m-0 p-0 flex flex-col gap-3.5">
+    @for (quote of quotes(); track quote.id) {
+      <!-- The button drops under the text when the two no longer fit side by side. -->
+      <li class="flex flex-wrap items-center gap-x-3 gap-y-2.5 p-3 rounded-[10px] bg-panel-row">
+        <div class="flex-[1_1_160px] min-w-0">
+          <p class="m-0 font-semibold truncate">{{ quote.client }}</p>
+          <!-- Two pieces that wrap whole, so a line never ends on a separator. -->
+          <small class="mt-0.5 flex flex-wrap gap-x-2.5 text-sidebar-muted">
+            <span data-quote class="whitespace-nowrap">
+              {{ quote.quoteNumber }}
+              @if (quote.version) {
+                · {{ 'dashboard.version' | translate: { version: quote.version } }}
+              }
+            </span>
+            <span class="whitespace-nowrap numeric text-sidebar-text">{{ quote.subtotal | money }}</span>
+          </small>
+        </div>
+        <a
+          [routerLink]="['/quotes', quote.id]"
+          [attr.aria-label]="'dashboard.waiting.assignFor' | translate: { number: quote.quoteNumber }"
+          class="h-9 px-3 inline-flex items-center rounded-lg bg-primary text-dark-blue text-[13px] font-bold no-underline whitespace-nowrap hover:brightness-95"
+        >
+          {{ 'dashboard.waiting.assign' | translate }}
+        </a>
+      </li>
+    } @empty {
+      <li class="p-3 rounded-[10px] bg-panel-row text-sidebar-text text-[14px]">
+        {{ 'dashboard.waiting.empty' | translate }}
+      </li>
+    }
+  </ul>
+</section>

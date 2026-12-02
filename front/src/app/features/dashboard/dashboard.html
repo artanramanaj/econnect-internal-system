@@ -1,3 +1,141 @@
-<div>
-  <h1>{{ 'nav.dashboard' | translate }}</h1>
+<div class="min-h-screen bg-gray text-light-black flex flex-col">
+  <header
+    class="flex flex-wrap items-center gap-3 px-8 py-3 bg-white border-b border-card-border min-h-17.25"
+  >
+    <nav [attr.aria-label]="'common.breadcrumb' | translate" class="flex gap-2 text-muted">
+      <span class="text-light-black font-semibold">{{ 'nav.dashboard' | translate }}</span>
+    </nav>
+    <div class="flex-1"></div>
+    @if (canCreateQuote()) {
+      <a
+        routerLink="/quotes/new"
+        class="h-11 px-4.5 inline-flex items-center gap-2 rounded-[10px] bg-primary text-dark-blue font-bold no-underline hover:brightness-95"
+      >
+        + {{ 'quotes.new' | translate }}
+      </a>
+    }
+  </header>
+
+  <main class="px-8 pt-7 pb-12 flex flex-col gap-6 w-full">
+    @if (!canViewSales()) {
+      <!-- Field staff land here too: the page, without the sales figures. -->
+      <h1 class="m-0">{{ 'nav.dashboard' | translate }}</h1>
+      <p class="m-0 text-muted">{{ 'dashboard.noAccess' | translate }}</p>
+    } @else {
+      <div class="flex flex-col gap-1">
+        <h1 class="m-0">{{ 'dashboard.title' | translate }}</h1>
+        @if (data(); as d) {
+          <!-- Albanian writes months in lower case; a sentence still starts with a capital. -->
+          <p class="m-0 text-muted first-letter:uppercase">
+            {{ month(d.period.month) }} · {{ ('dashboard.scope.' + d.scope) | translate }} ·
+            {{ 'dashboard.exclVat' | translate }}
+          </p>
+        }
+      </div>
+
+      @if (error(); as message) {
+        <app-error-message variant="banner" [message]="message" />
+      }
+
+      @if (loading()) {
+        <p class="m-0 text-muted">{{ 'common.loading' | translate }}</p>
+      }
+
+      @if (data(); as d) {
+        <!-- Four across where there is room, else two by two, else stacked: never
+             three and a stray one. Sized by this column, not the window — the
+             sidebar takes a fixed share of that. Three cards go three across. -->
+        <div class="@container">
+        <div
+          class="grid grid-cols-1 gap-4"
+          [class]="
+            d.kpis.averageMarkupPct !== undefined ? '@md:grid-cols-2 @4xl:grid-cols-4' : '@xl:grid-cols-3'
+          "
+        >
+          <app-kpi-card
+            [label]="'dashboard.kpi.created' | translate"
+            [value]="'' + d.kpis.created.count"
+            [tone]="createdTone()"
+          >
+            @if (createdDelta() > 0) {
+              {{ 'dashboard.kpi.createdUp' | translate: { count: createdDelta() } }}
+            } @else if (createdDelta() < 0) {
+              {{ 'dashboard.kpi.createdDown' | translate: { count: -createdDelta() } }}
+            } @else {
+              {{ 'dashboard.kpi.createdSame' | translate }}
+            }
+          </app-kpi-card>
+
+          <app-kpi-card
+            [label]="'dashboard.kpi.awaiting' | translate"
+            [value]="euros(d.kpis.awaitingAnswer.total)"
+          >
+            @if (d.kpis.awaitingAnswer.count === 0) {
+              {{ 'dashboard.kpi.awaitingNone' | translate }}
+            } @else {
+              {{
+                (d.kpis.awaitingAnswer.count === 1 ? 'dashboard.quoteCountOne' : 'dashboard.quoteCount')
+                  | translate: { count: d.kpis.awaitingAnswer.count }
+              }}
+              @if (d.kpis.awaitingAnswer.oldestDays; as days) {
+                ·
+                {{
+                  (days === 1 ? 'dashboard.kpi.oldestOne' : 'dashboard.kpi.oldest') | translate: { days }
+                }}
+              } @else if (d.kpis.awaitingAnswer.oldestDays === 0) {
+                · {{ 'dashboard.kpi.oldestToday' | translate }}
+              }
+            }
+          </app-kpi-card>
+
+          <app-kpi-card
+            [label]="'dashboard.kpi.accepted' | translate"
+            [value]="euros(d.kpis.accepted.total)"
+          >
+            {{
+              (d.kpis.accepted.count === 1 ? 'dashboard.quoteCountOne' : 'dashboard.quoteCount')
+                | translate: { count: d.kpis.accepted.count }
+            }}
+            @if (d.kpis.accepted.winRatePct; as rate) {
+              · {{ 'dashboard.kpi.winRate' | translate: { rate: wholePercent(rate) } }}
+            }
+          </app-kpi-card>
+
+          <!-- Sent only to people who may see cost: the row is three cards without it. -->
+          @if (d.kpis.averageMarkupPct !== undefined) {
+            <app-kpi-card
+              [label]="'dashboard.kpi.markup' | translate"
+              [value]="markup(d.kpis.averageMarkupPct)"
+            >
+              {{ 'dashboard.kpi.markupSub' | translate }}
+            </app-kpi-card>
+          }
+        </div>
+        </div>
+
+        <!-- The chart takes two thirds; the statuses wrap under it on a narrow screen. -->
+        <div class="flex flex-wrap gap-4">
+          <app-quoted-vs-accepted class="flex-[2_1_560px] min-w-0" [months]="d.quotedVsAccepted" />
+          <app-quotes-by-status class="flex-[1_1_300px] min-w-0" [counts]="d.byStatus" />
+        </div>
+
+        <!-- The same two shares as the row above, so the columns line up; 560px
+             is what the quotes table needs before it has to scroll. -->
+        <div class="flex flex-wrap gap-4 items-start">
+          <app-recent-quotes
+            class="flex-[2_1_560px] min-w-0"
+            [quotes]="d.recentQuotes"
+            [canOpen]="canOpenQuotes()"
+          />
+          <div class="flex-[1_1_300px] min-w-0 flex flex-col gap-4">
+            <!-- Sent only to people who may assign a project manager. -->
+            @if (d.waitingForPm; as waiting) {
+              <app-waiting-for-pm [quotes]="waiting" />
+            }
+            <app-top-products [products]="d.topProducts" [quarter]="d.period.quarter" />
+          </div>
+        </div>
+      }
+    }
+  </main>
 </div>

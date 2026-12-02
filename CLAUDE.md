@@ -86,3 +86,34 @@ members and change orders on a project are not built yet.
   controller compares statuses on its own. The status menu offers only `MANUAL_TRANSITIONS`,
   and never lets a quote become ready or sent while its approval is pending or rejected.
   Every status change is written to `quote_status_changes` (who, when, from, to, note).
+
+## Sales dashboard
+
+`/dashboard` is where everyone lands after signing in, so the route has no guard. Its figures
+come from one read, `GET /api/dashboard` (`back/controllers/dashboardController.ts`; the
+arithmetic is in `back/services/dashboardFigures.ts`), and each widget is its own component
+under `front/src/app/features/dashboard/`.
+
+**Who sees what** — decided by the server:
+
+- `report.sales` at ALL counts every quote; at OWN (a sales user) only the quotes that person
+  created. Without it the page shows no figures and makes no request.
+- The average markup is sent only with `quote.view_cost`; the list of quotes waiting for a
+  project manager only with `quote.accept`.
+
+**What the figures mean.** Amounts are net (`subtotal`, excl. VAT). A month or a quarter is a
+calendar one in Kosovo time (`Europe/Belgrade`), not in UTC.
+
+| Widget | Counts |
+|---|---|
+| Quotes created | Quotes with `created_at` this month, against last month |
+| Sent, awaiting answer | Quotes whose status is `SENT` now, whenever they were sent; the oldest by `sent_at` |
+| Accepted this month | Revisions with `accepted_at` this month. Win rate = accepted ÷ (accepted + declined + expired) this month, the last two from `quote_status_changes` |
+| Average markup (accepted) | (Σ subtotal − Σ cost) ÷ Σ cost over this month's accepted revisions: weighted, never a mean of percentages |
+| Quoted vs accepted | Last 6 months. Quoted = versions marked Sent in the month, a quote counted once per month at its last version sent in it. Accepted = versions accepted in the month |
+| Quotes by status | This month's quotes by their status now |
+| Accepted — waiting for a PM | Status `ACCEPTED` with no project. Normally empty: accepting creates the project. Only a quote accepted before projects existed lands here |
+| Top products | Catalogue product lines on versions accepted this quarter, per item and unit, ranked by net value |
+
+Not built: a Month / Quarter / Year switcher (the periods above are fixed), the catalogue-sync
+banner and the Reports screen the design links to.
