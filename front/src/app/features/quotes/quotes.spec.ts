@@ -15,6 +15,7 @@ const ROW: QuoteRow = {
   title: 'Warehouse CCTV',
   label: null,
   status: 'DRAFT',
+  quoteDate: '2026-11-25',
   createdAt: '2026-11-25T09:00:00.000Z',
   partner: { id: 1, partnerNumber: 'P-0001', legalName: 'Northgate Logistics Sh.p.k.', tradeName: 'Northgate Logistics', city: 'Prishtinë' },
   createdBy: { id: 1, name: 'Artan Ramanaj' },
@@ -90,7 +91,7 @@ describe('Quotes', () => {
     const request = httpMock.expectOne((r) => r.url === '/api/quotes');
     expect(request.request.params.get('page')).toBe('1');
     expect(request.request.params.get('pageSize')).toBe('10');
-    expect(request.request.params.get('sortBy')).toBe('createdAt');
+    expect(request.request.params.get('sortBy')).toBe('quoteDate');
     expect(request.request.params.get('sortDir')).toBe('desc');
     expect(request.request.params.has('status')).toBe(false);
     request.flush({ quotes: [], statusCounts: {}, canViewCost: true, meta: META });

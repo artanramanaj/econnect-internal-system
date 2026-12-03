@@ -34,7 +34,8 @@ export interface DashboardQuote {
   title: string;
   /** The client's trade name, else its legal name. */
   client: string;
-  createdAt: string;
+  /** The day the quote is dated: "2026-12-20". */
+  quoteDate: string;
   subtotal: string | null;
   status: QuoteStatus;
 }

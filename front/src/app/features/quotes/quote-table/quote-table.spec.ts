@@ -13,6 +13,8 @@ const ROWS: QuoteRow[] = [
     title: 'Warehouse CCTV',
     label: null,
     status: 'PENDING_APPROVAL',
+    // Dated a week after it was typed in: the list shows the quote date.
+    quoteDate: '2026-12-02',
     createdAt: '2026-11-25T09:00:00.000Z',
     partner: { id: 1, partnerNumber: 'P-0001', legalName: 'Northgate Logistics Sh.p.k.', tradeName: 'Northgate Logistics', city: 'Prishtinë' },
     createdBy: { id: 1, name: 'Artan Ramanaj' },
@@ -30,6 +32,7 @@ const ROWS: QuoteRow[] = [
     title: 'Fire alarm — east wing',
     label: null,
     status: 'ACCEPTED',
+    quoteDate: '2026-11-24',
     createdAt: '2026-11-24T09:00:00.000Z',
     partner: { id: 2, partnerNumber: 'P-0002', legalName: 'Blue River Hotel Sh.p.k.', tradeName: null, city: 'Prizren' },
     createdBy: { id: 5, name: 'Driton Morina' },
@@ -93,6 +96,14 @@ describe('QuoteTable', () => {
     expect(second).toContain('Version 1.0 · 1 version');
     expect(second).not.toContain('1 versions');
     expect(second).toContain('Blue River Hotel Sh.p.k.');
+  });
+
+  it('should show the day each quote is dated, not the day it was typed in', () => {
+    // The third cell is the date; formatted per the language, so the parts are checked.
+    const date = (row: Element) => text(row.querySelectorAll('td')[2]!).trim();
+    expect(date(rows()[0])).toMatch(/02\D12\D2026/);
+    expect(date(rows()[0])).not.toMatch(/25\D11\D2026/);
+    expect(date(rows()[1])).toMatch(/24\D11\D2026/);
   });
 
   it('should give every row a button to its quote: Edit while it can change, View once it cannot', () => {
@@ -183,7 +194,7 @@ describe('QuoteTable', () => {
 
     // The date starts newest first.
     header('Date').click();
-    expect(sorts[2]).toEqual({ sortBy: 'createdAt', sortDir: 'desc' });
+    expect(sorts[2]).toEqual({ sortBy: 'quoteDate', sortDir: 'desc' });
   });
 
   it('should page only when there is more than one page', async () => {

@@ -35,6 +35,8 @@ export const PERMISSIONS: ReadonlyArray<{
   { code: "admin.users.non_admin", module: "core", description: "Manage non-admin users & groups" },
   { code: "admin.settings", module: "core", description: "Settings & Sales DB sync" },
   { code: "admin.settings.view", module: "core", description: "View settings & Sales DB sync" },
+  // ALL: sees every notification that was sent. OWN: only one's own.
+  { code: "notification.send", module: "core", description: "Send notifications to users" },
 ];
 
 export type PermissionCode = (typeof PERMISSIONS)[number]["code"];
@@ -58,6 +60,7 @@ export const ROLE_PERMISSIONS: Record<RoleCode, ReadonlyArray<[string, Scope]>> 
     ["field.assignment", "ALL"],
     ["admin.users", "ALL"],
     ["admin.settings", "ALL"],
+    ["notification.send", "ALL"],
   ],
   [ROLE_CODES.ADMIN]: [
     ["quote.manage", "ALL"],
@@ -74,6 +77,7 @@ export const ROLE_PERMISSIONS: Record<RoleCode, ReadonlyArray<[string, Scope]>> 
     ["field.assignment", "ALL"],
     ["admin.users.non_admin", "ALL"],
     ["admin.settings.view", "ALL"],
+    ["notification.send", "OWN"],
   ],
   [ROLE_CODES.PROJECT_MANAGER]: [
     ["quote.manage", "ALL"],
@@ -155,5 +159,10 @@ export const MATRIX_ROWS: ReadonlyArray<{
     area: "matrix.areas.administration",
     full: "admin.settings",
     narrow: { code: "admin.settings.view", text: "matrix.cells.view" },
+  },
+  {
+    label: "matrix.rows.notificationSend",
+    area: "matrix.areas.administration",
+    full: "notification.send",
   },
 ];

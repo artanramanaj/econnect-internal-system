@@ -8,6 +8,23 @@ export interface ToastMessage {
   type: ToastType;
 }
 
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+/**
+ * The library draws a string message as HTML. Toast text is plain text — a
+ * server message, or words someone else typed into a notification — so it is
+ * escaped here, the one place where it meets that HTML, and shown as written.
+ */
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]!);
+}
+
 /**
  * Fires a toast whenever `message` is set to a new object with non-empty text.
  *
@@ -33,7 +50,7 @@ export class Toast {
       const message = this.message();
       if (!message?.text) return;
 
-      untracked(() => this.toast[message.type](message.text));
+      untracked(() => this.toast[message.type](escapeHtml(message.text)));
     });
   }
 }

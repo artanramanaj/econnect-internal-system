@@ -170,6 +170,12 @@
   padding-inline: 1rem;
 }
 
+/* A thin scrollbar in the brand colour, for a list that scrolls inside a card. */
+@utility scrollbar-primary {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-primary) var(--color-gray);
+}
+
 
 
 @media (max-width: 767px) {

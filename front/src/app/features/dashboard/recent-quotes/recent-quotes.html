@@ -13,7 +13,7 @@
 
   <!-- A wide table scrolls inside the card. Without the containment its
        minimum width would count towards the page's and widen that instead. -->
-  <div class="overflow-x-auto contain-inline-size">
+  <div class="overflow-x-auto scrollbar-primary contain-inline-size">
     <table class="w-full min-w-140 border-collapse">
       <thead>
         <!-- Every column but the client is as wide as what it holds (w-px), so
@@ -65,7 +65,7 @@
             </td>
 
             <td class="py-3 px-2 border-b border-row-border text-muted-strong whitespace-nowrap numeric">
-              {{ day(quote.createdAt) }}
+              {{ day(quote.quoteDate) }}
             </td>
 
             <td class="py-3 px-2 border-b border-row-border text-right numeric whitespace-nowrap">

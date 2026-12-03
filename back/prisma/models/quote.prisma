@@ -48,6 +48,10 @@ model Quote {
   title        String      @db.VarChar(160)
   label        String?     @db.VarChar(80)
   status       QuoteStatus @default(DRAFT)
+  // The day the quote is dated, as printed on its PDF: chosen by whoever
+  // writes it — today, an earlier day or a later one — not the day it was
+  // typed in. createdAt keeps that.
+  quoteDate    DateTime    @map("quote_date") @db.Date
   validUntil   DateTime?   @map("valid_until") @db.Date
   paymentTerms String?     @map("payment_terms") @db.VarChar(160)
   notes        String?
@@ -62,11 +66,13 @@ model Quote {
   revisions     QuoteRevision[]
   statusChanges QuoteStatusChange[]
   project       Project?
+  notifications Notification[]
 
   @@index([partnerId])
   @@index([status])
   @@index([createdById])
   @@index([createdAt])
+  @@index([quoteDate])
   @@map("quotes")
 }
 

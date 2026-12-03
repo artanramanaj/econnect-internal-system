@@ -1,7 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, DestroyRef, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { ToastService } from '../../core/services/toast.service';
 import { LanguageSwitcher } from '../../shared/components/language-switcher/language-switcher';
 import { NavLink } from '../../shared/components/nav-link/nav-link';
@@ -17,9 +18,22 @@ export class Sidebar {
   private authService = inject(AuthService);
   private router = inject(Router);
   private toasts = inject(ToastService);
+  private notifications = inject(NotificationService);
 
   readonly displayName = this.authService.displayName;
   readonly currentUser = this.authService.currentUser;
+
+  /** Unread notifications, kept live by the stream opened below. */
+  readonly unread = this.notifications.unread;
+  /** What the pill shows: a three-digit count would not fit it. */
+  readonly unreadLabel = computed(() => (this.unread() > 99 ? '99+' : String(this.unread())));
+
+  constructor() {
+    // The sidebar exists exactly while someone is signed in, so it is what
+    // opens the notification stream and what closes it at sign-out.
+    this.notifications.connect();
+    inject(DestroyRef).onDestroy(() => this.notifications.disconnect());
+  }
 
   /**
    * Hides the link from people the route guard would bounce anyway.

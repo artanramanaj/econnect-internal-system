@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 import { StatusCodes } from "http-status-codes";
-import { prisma } from "../lib/prisma.js";
+import { transaction } from "../lib/afterCommit.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { ApprovalStatus, QuoteStatus } from "../generated/prisma/enums.js";
 import { customError } from "../middlewares/errorHandler.js";
@@ -12,9 +12,10 @@ import type {
   QuoteLineInput,
   UpdateQuoteInput,
 } from "../validators/quotes.schema.js";
-import { todayIso } from "../utils/day.js";
+import { dateToDay, dayToDate, todayIso } from "../utils/day.js";
 import { discardQuotePdf } from "../utils/quotePdfStorage.js";
 import { reserveQuoteNumber } from "./documentSequence.js";
+import { notify } from "./notificationService.js";
 import { frozenColumns, writeFrozenPdf } from "./quotePdf.js";
 import { getEffectivePermissions, hasPermission } from "./permissionService.js";
 import { createProjectForQuote, type CreatedProject } from "./projectService.js";
@@ -50,7 +51,11 @@ import {
  *  - every save re-runs the approval check, so an approval never outlives the
  *    figures it was given for. Below the threshold, an approver's own save is
  *    approved by them on the spot; anyone else's waits for an approver;
- *  - every status change is written to the quote's status history.
+ *  - every status change is written to the quote's status history;
+ *  - the people an event concerns are notified in its own transaction (a
+ *    quote that starts waiting for approval, an approval, a rejection), which
+ *    is why these transactions are opened with transaction(): it delivers the
+ *    notification to open browsers once the write has committed.
  */
 
 type Tx = Prisma.TransactionClient;
@@ -210,13 +215,21 @@ function clampMarkup(value: Decimal): Decimal {
 }
 
 /**
- * A quote cannot be made valid until a day already gone. A saved quote whose
- * date has since passed keeps it on later saves — only a new or changed date
- * is checked, so an expired quote can still be edited.
+ * The quote date may be any day; "valid until" may not come before it, nor
+ * be a day already gone. A saved quote whose valid-until day has since passed
+ * keeps it on later saves — only a new or changed day is checked against
+ * today — so an expired quote can still be edited.
  */
-function assertValidUntil(validUntil: string | null | undefined, stored: Date | null): void {
+function assertValidUntil(
+  input: { quoteDate: string; validUntil?: string | null },
+  stored: Date | null,
+): void {
+  const { validUntil } = input;
   if (!validUntil) return;
-  if (stored !== null && stored.toISOString().slice(0, 10) === validUntil) return;
+  if (validUntil < input.quoteDate) {
+    throw new customError("quotes.validUntilBeforeDate", StatusCodes.BAD_REQUEST);
+  }
+  if (stored !== null && dateToDay(stored) === validUntil) return;
   if (validUntil < todayIso()) {
     throw new customError("quotes.validUntilPast", StatusCodes.BAD_REQUEST);
   }
@@ -227,8 +240,9 @@ function headerColumns(input: CreateQuoteInput | UpdateQuoteInput) {
     siteId: input.siteId ?? null,
     title: input.title,
     label: input.label || null,
-    // A DATE column: midnight UTC stores exactly the calendar day.
-    validUntil: input.validUntil ? new Date(`${input.validUntil}T00:00:00Z`) : null,
+    // DATE columns: midnight UTC stores exactly the calendar day.
+    quoteDate: dayToDate(input.quoteDate),
+    validUntil: input.validUntil ? dayToDate(input.validUntil) : null,
     paymentTerms: input.paymentTerms || null,
     notes: input.notes || null,
   };
@@ -319,11 +333,35 @@ async function recordStatus(
   });
 }
 
+/**
+ * Tells the approvers that a quote is waiting for them: when it starts to
+ * wait, not on every save while it does (the same rule as the status history).
+ */
+async function announcePending(
+  tx: Tx,
+  entry: {
+    quoteId: number;
+    quoteNumber: string;
+    from: QuoteStatus | null;
+    to: QuoteStatus;
+    userId: number;
+  },
+): Promise<void> {
+  if (entry.to !== "PENDING_APPROVAL" || entry.from === entry.to) return;
+  await notify(tx, {
+    type: "QUOTE_PENDING_APPROVAL",
+    params: { quoteNumber: entry.quoteNumber },
+    actorId: entry.userId,
+    quoteId: entry.quoteId,
+  });
+}
+
 /** A quote about to be written, with its current revision. */
 async function loadForWrite(tx: Tx, id: number) {
   const quote = await tx.quote.findUnique({
     where: { id },
     select: {
+      quoteNumber: true,
       status: true,
       version: true,
       partnerId: true,
@@ -374,12 +412,12 @@ async function bumpQuote(
 }
 
 export async function createQuote(input: CreateQuoteInput, userId: number): Promise<SaveOutcome> {
-  assertValidUntil(input.validUntil, null);
+  assertValidUntil(input, null);
   const { lines: priced, totals } = price(input.lines);
   const { lowMarkup, approval } = await decideOnSave(totals, userId);
   const status = statusAfterSave(approval);
 
-  return prisma.$transaction(async (tx) => {
+  return transaction(async (tx) => {
     await assertPartnerAndSite(tx, input.partnerId, input.siteId ?? null, { checkPartner: true });
     await assertLineReferences(tx, input.lines);
 
@@ -415,6 +453,7 @@ export async function createQuote(input: CreateQuoteInput, userId: number): Prom
       to: status,
       userId,
     });
+    await announcePending(tx, { quoteId: quote.id, quoteNumber, from: null, to: status, userId });
 
     return { id: quote.id, status, lowMarkup };
   });
@@ -433,7 +472,7 @@ export async function editQuote(
   const { lines: priced, totals } = price(input.lines);
   const { lowMarkup, approval } = await decideOnSave(totals, userId);
 
-  return prisma.$transaction(async (tx) => {
+  return transaction(async (tx) => {
     const quote = await loadForWrite(tx, id);
     const { current } = quote;
 
@@ -447,7 +486,7 @@ export async function editQuote(
     if (quote.version !== input.version) {
       throw new customError("quotes.stale", StatusCodes.CONFLICT);
     }
-    assertValidUntil(input.validUntil, quote.validUntil);
+    assertValidUntil(input, quote.validUntil);
 
     const status = statusAfterEdit(quote.status, approval);
     if (!canTransition(quote.status, status)) {
@@ -474,6 +513,13 @@ export async function editQuote(
     });
 
     await recordStatus(tx, { quoteId: id, revisionId: current.id, from: quote.status, to: status, userId });
+    await announcePending(tx, {
+      quoteId: id,
+      quoteNumber: quote.quoteNumber,
+      from: quote.status,
+      to: status,
+      userId,
+    });
 
     return { id, status, lowMarkup };
   });
@@ -493,7 +539,7 @@ export async function saveNewVersion(
   const { lowMarkup, approval } = await decideOnSave(totals, userId);
   const status = statusAfterSave(approval);
 
-  return prisma.$transaction(async (tx) => {
+  return transaction(async (tx) => {
     const quote = await loadForWrite(tx, id);
     const { current } = quote;
 
@@ -503,7 +549,7 @@ export async function saveNewVersion(
     if (quote.version !== input.version) {
       throw new customError("quotes.stale", StatusCodes.CONFLICT);
     }
-    assertValidUntil(input.validUntil, quote.validUntil);
+    assertValidUntil(input, quote.validUntil);
 
     await assertPartnerAndSite(tx, quote.partnerId, input.siteId ?? null, { checkPartner: false });
     await assertLineReferences(tx, input.lines);
@@ -531,6 +577,13 @@ export async function saveNewVersion(
     });
 
     await recordStatus(tx, { quoteId: id, revisionId: created.id, from: quote.status, to: status, userId });
+    await announcePending(tx, {
+      quoteId: id,
+      quoteNumber: quote.quoteNumber,
+      from: quote.status,
+      to: status,
+      userId,
+    });
 
     return { id, status, lowMarkup };
   });
@@ -555,7 +608,7 @@ export async function changeStatus(
   const written: { file: string | null } = { file: null };
 
   try {
-    return await prisma.$transaction(
+    return await transaction(
       (tx) => moveStatus(tx, id, input, userId, rights, written),
       // Rendering the PDF happens inside: more than the default 5 s of headroom.
       { timeout: 20_000 },
@@ -600,8 +653,8 @@ async function moveStatus(
 
   const now = new Date();
   if (input.status === "SENT") {
-    // Rendered from the revision as stored, dated now: what the client gets.
-    const frozen = await writeFrozenPdf(id, current.id, input.language ?? "sq", now);
+    // Rendered from the revision as stored, with the quote's own date: what the client gets.
+    const frozen = await writeFrozenPdf(id, current.id, input.language ?? "sq");
     written.file = frozen.file;
     await tx.quoteRevision.update({
       where: { id: current.id },
@@ -618,6 +671,8 @@ async function moveStatus(
     // quote is not accepted either. The schema guarantees both fields.
     project = await createProjectForQuote(tx, {
       quoteId: id,
+      quoteNumber: quote.quoteNumber,
+      actorId: userId,
       revisionId: current.id,
       partnerId: quote.partnerId,
       siteId: quote.siteId,
@@ -645,14 +700,17 @@ async function moveStatus(
 export async function createMissingProject(
   id: number,
   input: CreateProjectInput,
+  userId: number,
 ): Promise<CreatedProject> {
-  return prisma.$transaction(async (tx) => {
+  return transaction(async (tx) => {
     const quote = await loadForWrite(tx, id);
     if (quote.status !== "ACCEPTED") {
       throw new customError("projects.quoteNotAccepted", StatusCodes.CONFLICT);
     }
     return createProjectForQuote(tx, {
       quoteId: id,
+      quoteNumber: quote.quoteNumber,
+      actorId: userId,
       revisionId: quote.current.id,
       partnerId: quote.partnerId,
       siteId: quote.siteId,
@@ -677,14 +735,17 @@ async function decide(
 ): Promise<SaveOutcome> {
   const status: QuoteStatus = decision === "APPROVED" ? "READY_TO_SEND" : "DRAFT";
 
-  return prisma.$transaction(async (tx) => {
+  return transaction(async (tx) => {
     const quote = await loadForWrite(tx, id);
     const { current } = quote;
+    // Whoever saved the figures being decided on: they may not decide, and
+    // they are the one who is told.
+    const saver = current.updatedById ?? current.createdById;
 
     if (quote.status !== "PENDING_APPROVAL" || !canTransition(quote.status, status)) {
       throw new customError("quotes.notPendingApproval", StatusCodes.CONFLICT);
     }
-    if ((current.updatedById ?? current.createdById) === userId) {
+    if (saver === userId) {
       throw new customError("quotes.cannotApproveOwn", StatusCodes.FORBIDDEN);
     }
 
@@ -708,6 +769,17 @@ async function decide(
     });
 
     await recordStatus(tx, { quoteId: id, revisionId: current.id, from: quote.status, to: status, userId, note });
+
+    const told = { actorId: userId, quoteId: id, to: [saver] };
+    if (decision === "APPROVED") {
+      await notify(tx, { type: "QUOTE_APPROVED", params: { quoteNumber: quote.quoteNumber }, ...told });
+    } else {
+      await notify(tx, {
+        type: "QUOTE_REJECTED",
+        params: { quoteNumber: quote.quoteNumber, note: note ?? "" },
+        ...told,
+      });
+    }
 
     return { id, status, lowMarkup: true };
   });

@@ -33,6 +33,19 @@
       <app-nav-link link="/bom">{{ 'nav.bom' | translate }}</app-nav-link>
       <app-nav-link link="/quote-reconciler">{{ 'nav.quoteReconciler' | translate }}</app-nav-link>
 
+      <!-- Everyone has notifications; the pill is the unread count, kept live. -->
+      <app-nav-link link="/notifications" extraClasses="flex items-center justify-between gap-2">
+        <span>{{ 'nav.notifications' | translate }}</span>
+        @if (unread() > 0) {
+          <span
+            class="min-w-5.5 h-5.5 px-1.5 inline-flex items-center justify-center rounded-full bg-danger text-white text-[11px] font-semibold tabular-nums"
+            [attr.aria-label]="'nav.unreadNotifications' | translate: { count: unread() }"
+          >
+            {{ unreadLabel() }}
+          </span>
+        }
+      </app-nav-link>
+
       @if (canManageUsers()) {
         <app-nav-link link="/users">{{ 'nav.users' | translate }}</app-nav-link>
       }

@@ -1,0 +1,170 @@
+<!--
+  As tall as the window, never taller: the list scrolls inside its card (and
+  loads older ones as it does), so the header, the views and the sidebar stay
+  where they are however long it gets. min-h: on a very short window the page
+  scrolls instead of the list shrinking to nothing.
+-->
+<div class="h-screen min-h-140 bg-gray text-light-black flex flex-col">
+  <header
+    class="flex flex-wrap items-center gap-3 px-8 py-3 bg-white border-b border-card-border min-h-17.25"
+  >
+    <nav [attr.aria-label]="'common.breadcrumb' | translate" class="flex gap-2 text-muted">
+      <span class="text-light-black font-semibold">{{ 'notifications.title' | translate }}</span>
+    </nav>
+    <div class="flex-1"></div>
+    @if (canSend()) {
+      <a
+        routerLink="/notifications/send"
+        class="h-11 px-4.5 inline-flex items-center gap-2 rounded-[10px] bg-primary text-white font-bold no-underline hover:brightness-95"
+      >
+        {{ 'notifications.sendButton' | translate }}
+      </a>
+    }
+  </header>
+
+  <main class="flex-1 min-h-0 px-8 pt-7 pb-12 flex flex-col gap-5">
+    <div class="flex flex-col gap-1">
+      <h1 class="m-0">{{ 'notifications.title' | translate }}</h1>
+      <p class="m-0 text-muted">{{ 'notifications.subtitle' | translate }}</p>
+    </div>
+
+    @if (error(); as message) {
+      <app-error-message variant="banner" [message]="message" />
+    }
+
+    <section
+      aria-labelledby="notifications-heading"
+      class="min-h-0 flex flex-col overflow-hidden bg-white border border-card-border rounded-[14px]"
+    >
+      <div class="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-card-border">
+        <h6 id="notifications-heading" class="sr-only">{{ 'notifications.heading' | translate }}</h6>
+
+        <div
+          role="group"
+          [attr.aria-label]="'notifications.views' | translate"
+          class="inline-flex gap-1 p-1 rounded-[10px] bg-gray"
+        >
+          <button
+            type="button"
+            (click)="showAll()"
+            [attr.aria-pressed]="!unreadOnly()"
+            class="h-8 px-3 rounded-[7px] border-0 cursor-pointer"
+            [class]="!unreadOnly() ? 'bg-dark-blue text-white font-semibold' : 'bg-transparent text-light-black hover:bg-white'"
+          >
+            {{ 'notifications.all' | translate }}
+          </button>
+          <button
+            type="button"
+            (click)="showUnread()"
+            [attr.aria-pressed]="unreadOnly()"
+            class="h-8 px-3 rounded-[7px] border-0 cursor-pointer inline-flex items-center gap-1.5"
+            [class]="unreadOnly() ? 'bg-dark-blue text-white font-semibold' : 'bg-transparent text-light-black hover:bg-white'"
+          >
+            {{ 'notifications.unread' | translate }}
+            <span class="numeric opacity-80">{{ unread() }}</span>
+          </button>
+        </div>
+
+        <div class="flex-1"></div>
+
+        <button
+          type="button"
+          (click)="markAllRead()"
+          [disabled]="unread() === 0"
+          class="h-9 px-3 rounded-[9px] border border-primary bg-white text-light-black cursor-pointer transition-colors enabled:hover:bg-primary enabled:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {{ 'notifications.markAllRead' | translate }}
+        </button>
+      </div>
+
+      <!--
+        What scrolls: the rows and, after them, the foot that loads the next
+        batch. `relative`, so the rows' sr-only marks (absolutely positioned)
+        scroll and are clipped with it; otherwise they stay where they would
+        be in an unscrolled list and make the whole page that tall.
+      -->
+      <div data-scroller class="relative min-h-0 overflow-y-auto scrollbar-primary">
+        <ul class="m-0 p-0 list-none">
+          @for (item of items(); track item.id) {
+            <li class="border-b border-row-border last:border-b-0">
+              <button
+                type="button"
+                (click)="open(item)"
+                class="w-full flex items-start gap-3 px-5 py-3.5 border-0 text-left text-light-black cursor-pointer hover:bg-table-head"
+                [class]="item.readAt ? 'bg-white' : 'bg-pill-bg/45'"
+              >
+                <!-- The dot is the unread mark; its meaning is spelled out for screen readers. -->
+                <span
+                  aria-hidden="true"
+                  class="mt-1.5 w-2 h-2 shrink-0 rounded-full"
+                  [class]="item.readAt ? 'bg-transparent' : 'bg-primary'"
+                ></span>
+
+                <span class="flex-1 min-w-0 flex flex-col gap-0.5">
+                  @if (!item.readAt) {
+                    <span class="sr-only">{{ 'notifications.unreadMark' | translate }}</span>
+                  }
+                  @if (item.type === 'MANUAL') {
+                    <!-- Typed by a person: shown as written, never translated. -->
+                    <span [class.font-semibold]="!item.readAt">{{ item.title }}</span>
+                    <span class="text-muted-strong whitespace-pre-line wrap-break-word">{{ item.body }}</span>
+                  } @else {
+                    <span [class.font-semibold]="!item.readAt">
+                      {{ ('notifications.types.' + item.type + '.title') | translate: (item.params ?? {}) }}
+                    </span>
+                    <span class="text-muted-strong wrap-break-word">
+                      {{ ('notifications.types.' + item.type + '.text') | translate: (item.params ?? {}) }}
+                    </span>
+                  }
+                  <small class="text-muted">
+                    {{ item.sender?.name ?? ('notifications.sender.system' | translate) }} ·
+                    {{ when(item.createdAt) }}
+                  </small>
+                </span>
+
+                @if (hasLink(item)) {
+                  <svg
+                    aria-hidden="true"
+                    class="mt-1 shrink-0 text-muted"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="m9 6 6 6-6 6" />
+                  </svg>
+                }
+              </button>
+            </li>
+          } @empty {
+            <li class="px-5 py-10 text-center text-muted">
+              <p class="m-0">
+                {{
+                  (loading()
+                    ? 'common.loading'
+                    : unreadOnly()
+                      ? 'notifications.emptyUnread'
+                      : 'notifications.empty'
+                  ) | translate
+                }}
+              </p>
+            </li>
+          }
+        </ul>
+
+        <!-- Older ones load as this comes into view; it is gone once the list is complete. -->
+        <app-scroll-pagination
+          class="border-t border-row-border"
+          [hasMore]="hasMore()"
+          [loading]="loading()"
+          [error]="moreError()"
+          (loadMore)="loadMore()"
+        />
+      </div>
+    </section>
+  </main>
+</div>

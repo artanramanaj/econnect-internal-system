@@ -118,6 +118,7 @@
     "stale": "Dikush tjetër e ruajti këtë ofertë ndërkohë. Ringarkojeni dhe bëni ndryshimet përsëri.",
     "notPendingApproval": "Kjo ofertë nuk është në pritje të miratimit.",
     "validUntilPast": "Data \"e vlefshme deri më\" nuk mund të jetë para ditës së sotme.",
+    "validUntilBeforeDate": "Data \"e vlefshme deri më\" nuk mund të jetë para datës së ofertës.",
     "cannotApproveOwn": "Nuk mund ta miratoni ose refuzoni një ofertë që e keni ruajtur vetë.",
     "created": "Oferta {{number}} u krijua.",
     "saved": "Oferta {{number}} u ruajt si versioni {{version}}.",
@@ -161,6 +162,16 @@
     "invalidFilters": "Filtra kërkimi ose faqe e pavlefshme.",
     "notFound": "Klienti nuk u gjet.",
     "added": "\"{{name}}\" u shtua."
+  },
+  "notifications": {
+    "invalidId": "ID e pavlefshme e njoftimit.",
+    "invalidPage": "Faqe e pavlefshme.",
+    "notFound": "Njoftimi nuk u gjet.",
+    "invalidRecipients": "Njëri nga personat e zgjedhur nuk ekziston ose nuk është më aktiv.",
+    "noRecipients": "Nuk ka askënd të cilit t'i dërgohet.",
+    "sent_one": "Njoftimi iu dërgua {{count}} përdoruesi.",
+    "sent_other": "Njoftimi iu dërgua {{count}} përdoruesve.",
+    "allRead": "Të gjitha njoftimet u shënuan si të lexuara."
   },
   "validation": {
     "correctFields": "Ju lutemi korrigjoni fushat e shënuara.",
@@ -218,7 +229,10 @@
     "rejectionNoteRequired": "Tregoni pse refuzohet oferta",
     "orderRefRequired": "Shkruani referencën e porosisë së klientit.",
     "projectManagerRequired": "Zgjidhni menaxherin e projektit.",
-    "contractDeadlineRequired": "Shkruani afatin e kontratës."
+    "contractDeadlineRequired": "Shkruani afatin e kontratës.",
+    "notificationTitleRequired": "Titulli duhet të ketë të paktën 2 karaktere",
+    "notificationBodyRequired": "Mesazhi duhet të ketë të paktën 2 karaktere",
+    "recipientsRequired": "Zgjidhni të paktën një person"
   },
   "pdf": {
     "title": "Ofertë",

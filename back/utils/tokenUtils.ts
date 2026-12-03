@@ -8,6 +8,12 @@ export interface TokenPayload {
   userId: number;
   username: string;
   roles: string[];
+  /**
+   * When the token expires, in seconds since the epoch. Added by jsonwebtoken
+   * on signing, so it is there on a verified token and absent on the payload
+   * being signed.
+   */
+  exp?: number;
 }
 
 function getSecret(): string {

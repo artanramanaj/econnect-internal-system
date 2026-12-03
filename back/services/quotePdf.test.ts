@@ -16,7 +16,8 @@ function sample(overrides: Partial<QuotePdfData> = {}): QuotePdfData {
     quoteNumber: "EC-2026-0009",
     version: "1.1",
     title: "Warehouse CCTV",
-    date: new Date("2026-12-01T10:00:00Z"),
+    // DATE columns, as Prisma reads them: midnight UTC.
+    date: new Date("2026-12-01T00:00:00Z"),
     validUntil: new Date("2026-12-31T00:00:00Z"),
     paymentTerms: "50% advance",
     notes: null,
@@ -108,6 +109,15 @@ describe("the quote PDF", () => {
     assert.match(en, /Quote no\./);
     assert.match(en, /31 December 2026/);
     assert.doesNotMatch(en, /Ofertë/);
+  });
+
+  it("is dated the quote date, whichever day was chosen", () => {
+    // Midnight UTC is still the evening before in a western time zone: the
+    // day must be printed as stored, never shifted.
+    const backdated = sample({ date: new Date("2026-11-20T00:00:00Z") });
+    assert.match(printed(buildQuoteDocument(backdated, company, "en", { preview: false })), /Date | 20 November 2026/);
+    const later = sample({ date: new Date("2027-01-04T00:00:00Z") });
+    assert.match(printed(buildQuoteDocument(later, company, "sq", { preview: true })), /4 janar 2027/);
   });
 
   it("formats money from its decimal text, to the cent", () => {

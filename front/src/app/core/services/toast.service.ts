@@ -21,6 +21,11 @@ export class ToastService {
     this._current.set({ text, type: 'error' });
   }
 
+  /** Something happened elsewhere that concerns this person (a notification arrived). */
+  info(text: string): void {
+    this._current.set({ text, type: 'info' });
+  }
+
   /** Done, but with something to look at (a quote saved below the minimum markup). */
   warning(text: string): void {
     this._current.set({ text, type: 'warning' });

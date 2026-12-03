@@ -70,6 +70,12 @@ members and change orders on a project are not built yet.
   `EXPIRED` a change is a new version (1.0 → 1.1), which goes back to `DRAFT` (or
   `PENDING_APPROVAL`). Earlier revisions are never modified; exactly one has
   `is_current = true`.
+- **The quote date is chosen, not stamped.** `quotes.quote_date` is the day the quote is
+  dated: any day, earlier or later than today (a quote written before someone's holiday),
+  today by default and again when a new version is started. The PDF prints it, and the
+  Quotes list shows, sorts and filters by it. `created_at` stays the moment it was typed in;
+  the dashboard's "Quotes created" counts by that. "Valid until" may not come before the
+  quote date, nor be a day already gone unless it was saved that way.
 - **Lines copy, they do not reference.** `sku`, `description`, `unit_cost` and `vat_rate` are
   copied onto the line when it is created, so later catalogue or VAT changes cannot alter a
   saved quote. `item_id` is nullable: free lines have no catalogue item.
@@ -117,3 +123,56 @@ calendar one in Kosovo time (`Europe/Belgrade`), not in UTC.
 
 Not built: a Month / Quarter / Year switcher (the periods above are fixed), the catalogue-sync
 banner and the Reports screen the design links to.
+
+## Notifications
+
+In-app only: no email. A person's own are at `/notifications` (no guard: everyone has some),
+and the sidebar link carries the unread count. `back/services/notificationService.ts` writes
+and reads them; who is told is in `back/services/notificationRules.ts`.
+
+**Two tables.** `notifications` is one row per event or message; `notification_recipients`
+is one row per person who received it, with their own `read_at`. An automatic notification
+stores a **type and the params of its text**, never the text: the client renders
+`notifications.types.<TYPE>.title|text` from `front/public/i18n`, so it follows the language
+switch. A manual one stores the text as typed. A new type is an enum value, a
+`NotificationParams` entry and those two keys in both languages.
+
+| Type | Written when | Who is told |
+|---|---|---|
+| `QUOTE_PENDING_APPROVAL` | A save puts the quote into `PENDING_APPROVAL` (on entering it, not on every save while it waits) | Active holders of `quote.approve` |
+| `QUOTE_APPROVED`, `QUOTE_REJECTED` | An approver decides; a rejection carries its reason | Whoever saved the figures (the last in-place editor, else the creator) |
+| `QUOTE_ACCEPTED` | The project is created: on accepting, or by "create missing project" | Active holders of `project.manage`: admins and every project manager |
+| `USER_REGISTERED` | Someone registers | Active holders of `admin.users` / `admin.users.non_admin` |
+| `MANUAL` | An admin or super admin sends one from `/notifications/send` (`notification.send`) | Every active account, or the chosen ones |
+
+- **Recipients are resolved by permission**, never by role name, and **never include the
+  person who caused the event**.
+- **The sender shown.** Every automatic notification, and a manual one sent by a super admin,
+  shows "System" (`from_system`, decided when it is written); an admin's manual one shows the
+  admin's name. `created_by_id` always records the real person, but the API sends no sender
+  for a System message, except in a super admin's sent list (`notification.send` at ALL sees
+  everything that was sent; at OWN, an admin sees only their own).
+- **Written in the event's transaction, pushed after its commit.** `notify(tx, …)` runs
+  inside the transaction that makes the event, so the notification exists exactly when the
+  event committed. That transaction must be opened with `transaction()` from
+  `back/lib/afterCommit.ts`, not `prisma.$transaction`: it is what pushes the row to open
+  browsers once the commit is done, and never for a rollback. `notify` throws on any other
+  transaction.
+- **Live over Server-Sent Events, no polling.** `GET /api/notifications/stream` stays open,
+  and `back/services/notificationHub.ts` keeps the open streams per user in memory (one Node
+  process; several would need Postgres `LISTEN/NOTIFY` behind `publish`). The client is
+  `front/src/app/core/services/notification.service.ts`, opened by the sidebar:
+  - a stream lives as long as the access token that opened it; when the server then refuses
+    the reconnect, one ordinary request lets `authInterceptor` renew the session first;
+  - only a visible tab holds a stream (a browser allows six connections per site);
+  - the unread count is always read from the server, on every open and on every arrival:
+    the stream announces, the database counts.
+
+- **The inbox loads as it is scrolled, by cursor.** `GET /api/notifications?before=<id>&limit=`
+  returns the batch older than `before` and `hasMore`; there are no page numbers. The list
+  moves while it is read (one arrives on top, one is read out of the Unread view), which
+  would shift every page and repeat or skip rows. When the stream comes back, the newest
+  batch is read again and joined to the rows already on screen. The sent list on
+  `/notifications/send` is a table and keeps its pager.
+
+Not built: email, deleting a notification, sending to a whole group, per-user preferences.

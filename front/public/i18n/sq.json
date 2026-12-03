@@ -32,6 +32,8 @@
     "dailyCostEngine": "Motori i kostove ditore",
     "bom": "Lista e materialeve (BoM)",
     "quoteReconciler": "Rakordimi i ofertave",
+    "notifications": "Njoftimet",
+    "unreadNotifications": "{{count}} të palexuara",
     "users": "Përdoruesit & rolet",
     "settings": "Cilësimet e sistemit",
     "logout": "Dil"
@@ -441,7 +443,10 @@
       "title": "Emri i projektit",
       "titleRequired": "Emri i projektit duhet të ketë të paktën 2 karaktere",
       "validUntil": "E vlefshme deri më",
+      "quoteDate": "Data e ofertës",
+      "quoteDateRequired": "Zgjidhni datën e ofertës",
       "validUntilPast": "Data nuk mund të jetë para ditës së sotme",
+      "validUntilBeforeDate": "Data nuk mund të jetë para datës së ofertës",
       "paymentTerms": "Kushtet e pagesës",
       "notes": "Shënime për klientin",
       "notesHint": "(shtypen në PDF)",
@@ -714,6 +719,80 @@
     "REDUCED": "E reduktuar",
     "ZERO": "Zero"
   },
+  "notifications": {
+    "title": "Njoftimet",
+    "subtitle": "Çfarë ka ndodhur me ofertat dhe llogaritë që keni në ngarkim, si dhe mesazhet që ju janë dërguar.",
+    "heading": "Njoftimet tuaja",
+    "views": "Shfaq",
+    "all": "Të gjitha",
+    "unread": "Të palexuara",
+    "unreadMark": "I palexuar:",
+    "markAllRead": "Shëno të gjitha si të lexuara",
+    "sendButton": "Dërgo njoftim",
+    "empty": "Ende nuk keni asnjë njoftim.",
+    "emptyUnread": "Asgjë e palexuar. Jeni në rregull.",
+    "sender": {
+      "system": "Sistemi"
+    },
+    "types": {
+      "QUOTE_PENDING_APPROVAL": {
+        "title": "Oferta {{quoteNumber}} pret miratimin",
+        "text": "{{actorName}} e ruajti nën marzhin minimal. Nuk mund të dërgohet derisa të miratohet ose të refuzohet."
+      },
+      "QUOTE_APPROVED": {
+        "title": "Oferta {{quoteNumber}} u miratua",
+        "text": "{{actorName}} e miratoi. Tani mund t'i dërgohet klientit."
+      },
+      "QUOTE_REJECTED": {
+        "title": "Oferta {{quoteNumber}} u refuzua",
+        "text": "{{actorName}} e ktheu në draft: {{note}}"
+      },
+      "QUOTE_ACCEPTED": {
+        "title": "Oferta {{quoteNumber}} u pranua",
+        "text": "U krijua projekti {{projectNumber}}. Menaxheri i projektit: {{pmName}}."
+      },
+      "USER_REGISTERED": {
+        "title": "Llogari e re në pritje të aktivizimit",
+        "text": "{{name}} ({{username}}) u regjistrua dhe nuk mund të identifikohet derisa të aktivizohet llogaria."
+      }
+    },
+    "send": {
+      "title": "Dërgo njoftim",
+      "subtitle": "Shkruajuni të gjithëve ose përdoruesve të zgjedhur. Shfaqet menjëherë te njoftimet e tyre.",
+      "heading": "Njoftim i ri",
+      "titleLabel": "Titulli",
+      "titleRequired": "Titulli duhet të ketë të paktën 2 karaktere",
+      "bodyLabel": "Mesazhi",
+      "bodyRequired": "Mesazhi duhet të ketë të paktën 2 karaktere",
+      "audience": "Marrësit",
+      "all": "Të gjithë përdoruesit ({{count}})",
+      "selected": "Përdoruesit e zgjedhur",
+      "search": "Kërko përdorues",
+      "searchPlaceholder": "Emri ose emri i përdoruesit",
+      "noMatch": "Asnjë përdorues nuk përputhet.",
+      "selectedCount": "{{count}} të zgjedhur",
+      "signedSystem": "Marrësit do ta shohin si të dërguar nga Sistemi.",
+      "signedName": "Marrësit do ta shohin si të dërguar nga {{name}}.",
+      "submit": "Dërgo",
+      "submitOne": "Dërgoja 1 përdoruesi",
+      "submitMany": "Dërgoju {{count}} përdoruesve",
+      "sending": "Duke dërguar…"
+    },
+    "sent": {
+      "heading": "Njoftimet e dërguara",
+      "notification": "Njoftimi",
+      "sentTo": "Dërguar te",
+      "allUsers": "Të gjithë përdoruesit",
+      "usersOne": "1 përdorues",
+      "usersMany": "{{count}} përdorues",
+      "read": "Lexuar",
+      "sentBy": "Dërguar nga",
+      "asSystem": "shfaqet si Sistemi",
+      "date": "Dërguar më",
+      "empty": "Ende nuk është dërguar asgjë.",
+      "pagesLabel": "Faqet e njoftimeve të dërguara"
+    }
+  },
   "matrix": {
     "areas": {
       "quotes": "Ofertat",
@@ -738,7 +817,8 @@
       "fieldAssignment": "Shiko caktimet e tua",
       "reportProject": "Raportet e projekteve",
       "adminUsers": "Menaxho përdoruesit & grupet",
-      "adminSettings": "Cilësimet & sinkronizimi i DB të shitjeve"
+      "adminSettings": "Cilësimet & sinkronizimi i DB të shitjeve",
+      "notificationSend": "Dërgo njoftime te përdoruesit"
     },
     "cells": {
       "own": "Të miat",
@@ -751,6 +831,9 @@
     "previousPage": "Faqja e mëparshme",
     "next": "Pas",
     "nextPage": "Faqja tjetër",
-    "page": "Faqja {{n}}"
+    "page": "Faqja {{n}}",
+    "loadMore": "Ngarko më shumë",
+    "loadingMore": "Duke ngarkuar më shumë…",
+    "tryAgain": "Provo përsëri"
   }
 }

@@ -1,4 +1,5 @@
-<div class="flex flex-col gap-1.5 min-w-0">
+<!-- Sized for the one-row header in the quote editor (this host is display: contents). -->
+<div class="flex flex-col gap-1.5 min-w-0 flex-1 xl:flex-[2] basis-full sm:basis-[calc((100%-2.25rem)/3)] xl:basis-0">
   @if (locked(); as partner) {
     <span class="font-semibold">{{ 'quotes.editor.client' | translate }}</span>
     <div class="min-h-10.5 px-3 py-2 rounded-[9px] bg-gray flex flex-col justify-center">
@@ -12,70 +13,73 @@
       {{ 'quotes.editor.client' | translate }}
     </label>
 
-    <!-- The dropdown or the search box, with the toggle beside it. -->
-    <div class="flex flex-row items-start gap-2">
-      <div class="flex-1 min-w-0">
-        @if (mode() === 'select') {
-          <select
-            id="quote-partner"
-            [formControl]="partnerControl()"
-            (change)="onPick()"
-            class="w-full h-10.5 px-2 rounded-[9px] border border-input-border bg-white focus:outline-none focus:border-primary"
+    <!-- The dropdown or the search box, at the column's full width; the toggle
+         and "New client" share the line under it. -->
+    <div class="w-full min-w-0">
+      @if (mode() === 'select') {
+        <select
+          id="quote-partner"
+          [formControl]="partnerControl()"
+          (change)="onPick()"
+          class="w-full h-10.5 px-2 rounded-[9px] border border-input-border bg-white focus:outline-none focus:border-primary"
+          [class.border-danger]="partnerInvalid()"
+        >
+          <option value="">{{ 'quotes.editor.chooseClient' | translate }}</option>
+          <!-- [selected] per option: the list can be reloaded after the pick. -->
+          @for (partner of options(); track partner.id) {
+            <option [value]="partner.id" [selected]="partnerControl().value === '' + partner.id">
+              {{ label(partner) }}
+            </option>
+          }
+        </select>
+      } @else {
+        <div class="relative">
+          <input
+            #searchBox
+            id="quote-partner-search"
+            type="search"
+            autocomplete="off"
+            [value]="term()"
+            (input)="onSearch($event)"
+            (keydown.escape)="setMode('select')"
+            [placeholder]="'quotes.editor.clientSearch' | translate"
+            class="w-full h-10.5 px-3 rounded-[9px] border border-input-border bg-white placeholder:text-muted focus:outline-none focus:border-primary"
             [class.border-danger]="partnerInvalid()"
-          >
-            <option value="">{{ 'quotes.editor.chooseClient' | translate }}</option>
-            <!-- [selected] per option: the list can be reloaded after the pick. -->
-            @for (partner of options(); track partner.id) {
-              <option [value]="partner.id" [selected]="partnerControl().value === '' + partner.id">
-                {{ label(partner) }}
-              </option>
-            }
-          </select>
-        } @else {
-          <div class="relative">
-            <input
-              #searchBox
-              id="quote-partner-search"
-              type="search"
-              autocomplete="off"
-              [value]="term()"
-              (input)="onSearch($event)"
-              (keydown.escape)="setMode('select')"
-              [placeholder]="'quotes.editor.clientSearch' | translate"
-              class="w-full h-10.5 px-3 rounded-[9px] border border-input-border bg-white placeholder:text-muted focus:outline-none focus:border-primary"
-              [class.border-danger]="partnerInvalid()"
-            />
-            @if (term()) {
-              <ul
-                [attr.aria-label]="'quotes.editor.clientResults' | translate"
-                class="absolute z-10 left-0 right-0 top-full mt-1 m-0 p-1 list-none max-h-64 overflow-y-auto rounded-[10px] border border-card-border bg-white shadow-lg"
-              >
-                @for (partner of partners(); track partner.id) {
-                  <li>
-                    <button
-                      type="button"
-                      (click)="choose(partner)"
-                      class="w-full text-left px-2.5 py-2 rounded-md border-0 bg-transparent cursor-pointer hover:bg-table-head flex flex-col"
-                    >
-                      <span class="font-semibold">{{ partner.tradeName || partner.legalName }}</span>
-                      <small class="text-muted">
-                        {{ partner.partnerNumber }}@if (partner.city) { · {{ partner.city }} }
-                      </small>
-                    </button>
-                  </li>
-                } @empty {
-                  <li class="px-2.5 py-2 text-muted">
-                    <small>{{ 'quotes.editor.clientNoMatch' | translate }}</small>
-                  </li>
-                }
-              </ul>
-            }
-          </div>
-        }
-      </div>
+          />
+          @if (term()) {
+            <ul
+              [attr.aria-label]="'quotes.editor.clientResults' | translate"
+              class="absolute z-10 left-0 right-0 top-full mt-1 m-0 p-1 list-none max-h-64 overflow-y-auto scrollbar-primary rounded-[10px] border border-card-border bg-white shadow-lg"
+            >
+              @for (partner of partners(); track partner.id) {
+                <li>
+                  <button
+                    type="button"
+                    (click)="choose(partner)"
+                    class="w-full text-left px-2.5 py-2 rounded-md border-0 bg-transparent cursor-pointer hover:bg-table-head flex flex-col"
+                  >
+                    <span class="font-semibold">{{ partner.tradeName || partner.legalName }}</span>
+                    <small class="text-muted">
+                      {{ partner.partnerNumber }}@if (partner.city) { · {{ partner.city }} }
+                    </small>
+                  </button>
+                </li>
+              } @empty {
+                <li class="px-2.5 py-2 text-muted">
+                  <small>{{ 'quotes.editor.clientNoMatch' | translate }}</small>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </div>
+    @if (partnerInvalid()) {
+      <app-error-message [message]="'quotes.editor.clientRequired' | translate" />
+    }
 
-      <!-- Choose from the dropdown, or search: one of the two is pressed.
-           Same height as the field beside it. -->
+    <div class="flex flex-row items-center justify-between gap-2">
+      <!-- Choose from the dropdown, or search: one of the two is pressed. -->
       <div
         role="group"
         [attr.aria-label]="'quotes.editor.clientMode' | translate"
@@ -114,10 +118,17 @@
           </svg>
         </button>
       </div>
+
+      @if (!adding()) {
+        <button
+          type="button"
+          (click)="openForm()"
+          class="p-0 border-0 bg-transparent text-link font-semibold cursor-pointer hover:underline"
+        >
+          <small>+ {{ 'quotes.newClient.open' | translate }}</small>
+        </button>
+      }
     </div>
-    @if (partnerInvalid()) {
-      <app-error-message [message]="'quotes.editor.clientRequired' | translate" />
-    }
 
     @if (adding()) {
       <form
@@ -201,19 +212,11 @@
           </button>
         </div>
       </form>
-    } @else {
-      <button
-        type="button"
-        (click)="openForm()"
-        class="self-start p-0 border-0 bg-transparent text-link font-semibold cursor-pointer hover:underline"
-      >
-        <small>+ {{ 'quotes.newClient.open' | translate }}</small>
-      </button>
     }
   }
 </div>
 
-<div class="flex flex-col gap-1.5 min-w-0">
+<div class="flex flex-col gap-1.5 min-w-0 flex-1 basis-full sm:basis-[calc((100%-2.25rem)/3)] xl:basis-0">
   <label for="quote-site">{{ 'quotes.editor.site' | translate }}</label>
   <select
     id="quote-site"

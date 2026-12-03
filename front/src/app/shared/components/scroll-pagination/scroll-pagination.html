@@ -1,0 +1,34 @@
+<!--
+  Text size is set here: the admin screens scope their type scale per
+  component, so nothing from the caller reaches this template.
+-->
+@if (hasMore()) {
+  <div #foot class="flex flex-col items-center gap-2 px-5 py-4 text-sm text-muted">
+    @if (error(); as message) {
+      <p role="alert" class="m-0 text-danger">{{ message }}</p>
+      <button
+        type="button"
+        (click)="more()"
+        class="h-9 px-3 rounded-[8px] border border-card-border bg-white text-light-black cursor-pointer hover:bg-gray"
+      >
+        {{ 'pagination.tryAgain' | translate }}
+      </button>
+    } @else if (loading()) {
+      <p role="status" class="m-0 h-9 inline-flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          class="w-4 h-4 rounded-full border-2 border-card-border border-t-primary animate-spin motion-reduce:animate-none"
+        ></span>
+        {{ 'pagination.loadingMore' | translate }}
+      </p>
+    } @else {
+      <button
+        type="button"
+        (click)="more()"
+        class="h-9 px-3 rounded-[8px] border border-card-border bg-white text-light-black cursor-pointer hover:bg-gray"
+      >
+        {{ 'pagination.loadMore' | translate }}
+      </button>
+    }
+  </div>
+}

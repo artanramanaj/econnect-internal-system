@@ -3,7 +3,10 @@ import { prisma } from "../lib/prisma.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { customError } from "../middlewares/errorHandler.js";
 import { dayToDate, todayIso } from "../utils/day.js";
+import { personName, personSelect } from "../utils/person.js";
 import { reserveProjectNumber } from "./documentSequence.js";
+import { notify } from "./notificationService.js";
+import { holdersWhere } from "./permissionService.js";
 import { projectFigures } from "./projectFigures.js";
 
 /*
@@ -11,15 +14,14 @@ import { projectFigures } from "./projectFigures.js";
  * change that accepts the quote (same transaction — an acceptance without its
  * project cannot exist), or afterwards for a quote accepted before projects
  * existed. What the project takes from the quote is in projectFigures.ts.
+ * Either way the admins and the project managers are notified, in that same
+ * transaction.
  */
 
 type Tx = Prisma.TransactionClient;
 
 /** Who may run a project: an active account holding project.manage. */
-const managerWhere = {
-  status: "ACTIVE",
-  roles: { some: { role: { permissions: { some: { permission: { code: "project.manage" } } } } } },
-} as const satisfies Prisma.UserWhereInput;
+const managerWhere = holdersWhere(["project.manage"]);
 
 /** The accounts the "project manager" dropdown offers. */
 export function listProjectManagers() {
@@ -36,6 +38,10 @@ export function listProjectManagers() {
 
 export interface NewProjectInput {
   quoteId: number;
+  /** For the notification: "EC-2026-0041". */
+  quoteNumber: string;
+  /** Whoever accepted the quote, or is creating its missing project. */
+  actorId: number;
   /** The revision the client accepted. */
   revisionId: number;
   partnerId: number;
@@ -52,9 +58,11 @@ export interface CreatedProject {
 
 /**
  * Creates the quote's project inside the caller's transaction: its number,
- * its budgets (cost) and its bill of materials (the product lines, copied).
- * Every read here is one flat query — a transaction has a single connection,
- * which must not be handed several queries at once.
+ * its budgets (cost) and its bill of materials (the product lines, copied),
+ * and tells the admins and the project managers. The transaction must be one
+ * opened with transaction() (lib/afterCommit.ts), which delivers that
+ * notification. Every read here is one flat query — a transaction has a
+ * single connection, which must not be handed several queries at once.
  */
 export async function createProjectForQuote(tx: Tx, input: NewProjectInput): Promise<CreatedProject> {
   if (input.contractDeadline < todayIso()) {
@@ -63,7 +71,7 @@ export async function createProjectForQuote(tx: Tx, input: NewProjectInput): Pro
 
   const manager = await tx.user.findFirst({
     where: { id: input.pmUserId, ...managerWhere },
-    select: { id: true },
+    select: { id: true, ...personSelect },
   });
   if (!manager) {
     throw new customError("projects.invalidManager", StatusCodes.BAD_REQUEST);
@@ -134,6 +142,15 @@ export async function createProjectForQuote(tx: Tx, input: NewProjectInput): Pro
       })),
     });
   }
+
+  // To everyone who may run a project: the admins, and every project manager,
+  // not only the one chosen here.
+  await notify(tx, {
+    type: "QUOTE_ACCEPTED",
+    params: { quoteNumber: input.quoteNumber, projectNumber, pmName: personName(manager) },
+    actorId: input.actorId,
+    quoteId: input.quoteId,
+  });
 
   return { id: project.id, projectNumber };
 }

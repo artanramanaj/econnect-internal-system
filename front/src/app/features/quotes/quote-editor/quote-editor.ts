@@ -128,6 +128,9 @@ export class QuoteEditor {
     partnerId: ['', Validators.required],
     siteId: [''],
     title: ['', [notBlank, Validators.minLength(2), Validators.maxLength(160)]],
+    // Any day, today by default: a quote may be dated earlier or later than
+    // the day it is written (someone writing it before a holiday).
+    quoteDate: [this.today(), Validators.required],
     validUntil: ['', (control: AbstractControl<string>) => this.validUntilError(control.value)],
     paymentTerms: ['', Validators.maxLength(160)],
     notes: ['', Validators.maxLength(4000)],
@@ -256,6 +259,12 @@ export class QuoteEditor {
   constructor() {
     this.quoteService.loadOptions().subscribe({ error: () => undefined });
 
+    // "Valid until" is checked against the quote date, so it is checked again
+    // whenever that date moves.
+    this.form.controls.quoteDate.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.form.controls.validUntil.updateValueAndValidity());
+
     // The options (which statuses are editable) and the session can land
     // after the quote, so access is re-applied whenever the answer changes.
     effect(() => this.applyAccess(this.editable()));
@@ -343,6 +352,7 @@ export class QuoteEditor {
       partnerId: String(quote.partner.id),
       siteId: quote.site ? String(quote.site.id) : '',
       title: quote.title,
+      quoteDate: quote.quoteDate,
       validUntil: quote.validUntil ?? '',
       paymentTerms: quote.paymentTerms ?? '',
       notes: quote.notes ?? '',
@@ -469,6 +479,7 @@ export class QuoteEditor {
       siteId: v.siteId ? Number(v.siteId) : null,
       title: v.title.trim(),
       label: this.quote()?.label ?? null,
+      quoteDate: v.quoteDate,
       validUntil: v.validUntil || null,
       paymentTerms: v.paymentTerms.trim() || null,
       notes: v.notes.trim() || null,
@@ -517,6 +528,8 @@ export class QuoteEditor {
   startNewVersion(): void {
     if (!this.quote()?.actions.newVersion) return;
     this.statusTarget.set(null);
+    // A new version is a new offer: dated today unless another day is picked.
+    this.form.controls.quoteDate.setValue(this.today());
     this.drafting.set(true);
   }
 
@@ -737,13 +750,24 @@ export class QuoteEditor {
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   }
 
+  /** The earliest day "valid until" may take: today, or the quote date if that is later. */
+  validUntilMin(): string {
+    const quoteDate = this.form.controls.quoteDate.value;
+    const today = this.today();
+    return quoteDate > today ? quoteDate : today;
+  }
+
   /**
-   * No day already gone. A saved quote whose date has since passed may keep
-   * it — only a new or changed date is checked — so it can still be edited.
-   * The server applies the same rule.
+   * Not before the quote date, and no day already gone. A saved quote whose
+   * date has since passed may keep it — only a new or changed date is checked
+   * against today — so it can still be edited. The server applies the same rules.
    */
   private validUntilError(value: string): ValidationErrors | null {
-    if (!value || value === this.quote()?.validUntil) return null;
+    if (!value) return null;
+    // Undefined while the form itself is being built.
+    const quoteDate = (this.form as typeof this.form | undefined)?.controls.quoteDate.value;
+    if (quoteDate && value < quoteDate) return { beforeQuoteDate: true };
+    if (value === this.quote()?.validUntil) return null;
     return value < this.today() ? { pastDate: true } : null;
   }
 

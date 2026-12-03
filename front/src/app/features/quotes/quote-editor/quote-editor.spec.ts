@@ -108,6 +108,7 @@ function quote(overrides: Partial<QuoteDetail> = {}, revision: Partial<RevisionH
     title: 'Warehouse CCTV',
     label: null,
     status: 'DRAFT',
+    quoteDate: '2026-11-25',
     validUntil: '2026-12-31',
     paymentTerms: '30 days after invoice',
     notes: 'Delivery in 14 days.',
@@ -158,6 +159,13 @@ function quote(overrides: Partial<QuoteDetail> = {}, revision: Partial<RevisionH
     },
     ...overrides,
   };
+}
+
+/** A day `offset` days from today, as the date input holds it. */
+function dayFromNow(offset: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 describe('QuoteEditor', () => {
@@ -250,16 +258,15 @@ describe('QuoteEditor', () => {
 
     it('should refuse a valid-until date before today, and offer none in the picker', async () => {
       const component = await openNew();
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const day = (d: Date) =>
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      // Backdated: valid-until may still not be a day already gone.
+      component.form.controls.quoteDate.setValue(dayFromNow(-10));
+      await stable();
 
-      expect(el().querySelector<HTMLInputElement>('#quote-valid')?.min).toBe(day(new Date()));
+      expect(el().querySelector<HTMLInputElement>('#quote-valid')?.min).toBe(dayFromNow(0));
 
       component.form.controls.partnerId.setValue('1');
       component.form.controls.title.setValue('Warehouse CCTV');
-      component.form.controls.validUntil.setValue(day(yesterday));
+      component.form.controls.validUntil.setValue(dayFromNow(-1));
       component.save();
       await stable();
 
@@ -267,8 +274,64 @@ describe('QuoteEditor', () => {
       expect(text()).toContain('Valid until cannot be before today');
 
       // Today itself is fine.
-      component.form.controls.validUntil.setValue(day(new Date()));
+      component.form.controls.validUntil.setValue(dayFromNow(0));
       expect(component.form.controls.validUntil.valid).toBe(true);
+    });
+
+    it('should date it today, and take an earlier or a later day as well', async () => {
+      const component = await openNew();
+      const picker = el().querySelector<HTMLInputElement>('#quote-date')!;
+
+      expect(component.form.controls.quoteDate.value).toBe(dayFromNow(0));
+      expect(picker.value).toBe(dayFromNow(0));
+      // Nothing is ruled out in the picker.
+      expect(picker.min).toBe('');
+      expect(picker.max).toBe('');
+
+      component.form.controls.quoteDate.setValue(dayFromNow(14));
+      expect(component.form.controls.quoteDate.valid).toBe(true);
+
+      component.form.controls.partnerId.setValue('1');
+      component.form.controls.title.setValue('Warehouse CCTV');
+      component.form.controls.quoteDate.setValue(dayFromNow(-20));
+      component.addFromCatalogue({ hit: CAMERA, section: 'CCTV' });
+      component.save();
+
+      const post = httpMock.expectOne('/api/quotes');
+      expect(post.request.body.quoteDate).toBe(dayFromNow(-20));
+      expect(post.request.body.validUntil).toBeNull();
+    });
+
+    it('should refuse a quote without a date', async () => {
+      const component = await openNew();
+      component.form.controls.partnerId.setValue('1');
+      component.form.controls.title.setValue('Warehouse CCTV');
+      component.form.controls.quoteDate.setValue('');
+      component.save();
+      await stable();
+
+      httpMock.expectNone('/api/quotes');
+      expect(text()).toContain('Choose the quote date');
+    });
+
+    it('should keep valid-until on or after a later quote date, following the date as it moves', async () => {
+      const component = await openNew();
+      component.form.controls.quoteDate.setValue(dayFromNow(30));
+      await stable();
+
+      // The picker starts at the quote date once that is later than today.
+      expect(el().querySelector<HTMLInputElement>('#quote-valid')?.min).toBe(dayFromNow(30));
+
+      component.form.controls.validUntil.setValue(dayFromNow(10));
+      await stable();
+      expect(component.form.controls.validUntil.hasError('beforeQuoteDate')).toBe(true);
+      expect(text()).toContain('Valid until cannot be before the quote date');
+
+      // Moving the quote date back checks valid-until again.
+      component.form.controls.quoteDate.setValue(dayFromNow(5));
+      await stable();
+      expect(component.form.controls.validUntil.valid).toBe(true);
+      expect(text()).not.toContain('Valid until cannot be before the quote date');
     });
 
     it('should load the picked client’s sites and adopt its payment terms', async () => {
@@ -382,6 +445,8 @@ describe('QuoteEditor', () => {
         siteId: null,
         title: 'Warehouse CCTV',
         label: null,
+        // Dated today unless another day is picked.
+        quoteDate: dayFromNow(0),
         validUntil: '2026-12-31',
         paymentTerms: null,
         notes: null,
@@ -463,13 +528,19 @@ describe('QuoteEditor', () => {
 
   describe('a saved quote', () => {
     it('should keep a valid-until date that has since passed, but refuse moving it to another past day', async () => {
-      const component = await openSaved(quote({ validUntil: '2025-01-31' }));
+      const component = await openSaved(quote({ quoteDate: '2025-01-06', validUntil: '2025-01-31' }));
 
       // Expired, but unchanged: still savable.
       expect(component.form.controls.validUntil.valid).toBe(true);
 
       component.form.controls.validUntil.setValue('2025-02-15');
       expect(component.form.controls.validUntil.hasError('pastDate')).toBe(true);
+    });
+
+    it('should show the day the quote is dated, not the day it was typed in', async () => {
+      const component = await openSaved(quote({ quoteDate: '2026-11-20', createdAt: '2026-11-25T09:00:00.000Z' }));
+      expect(component.form.controls.quoteDate.value).toBe('2026-11-20');
+      expect(el().querySelector<HTMLInputElement>('#quote-date')?.value).toBe('2026-11-20');
     });
 
     it('should show the quote, its version and its lines, with the client fixed', async () => {
@@ -581,9 +652,14 @@ describe('QuoteEditor', () => {
 
     it('should draft a new version of a sent quote and save it as the next version', async () => {
       const component = await openSaved(sent());
+      expect(component.form.controls.quoteDate.value).toBe('2026-11-25');
 
       button('New version')!.click();
       await stable();
+
+      // A new offer: dated today unless another day is picked.
+      expect(component.form.controls.quoteDate.value).toBe(dayFromNow(0));
+      component.form.controls.validUntil.setValue(dayFromNow(30));
 
       expect(component.editable()).toBe(true);
       expect(component.form.enabled).toBe(true);
@@ -597,6 +673,7 @@ describe('QuoteEditor', () => {
       const post = httpMock.expectOne('/api/quotes/7/revisions');
       expect(post.request.method).toBe('POST');
       expect(post.request.body.version).toBe(3);
+      expect(post.request.body.quoteDate).toBe(dayFromNow(0));
       expect(post.request.body.lines[0].quantity).toBe('10');
 
       const saved = quote({ version: 4, revisionCount: 2 }, { id: 71, version: '1.1', subtotal: '900.00' });
@@ -690,12 +767,6 @@ describe('QuoteEditor', () => {
       expect(button('New version')).toBeTruthy();
     });
 
-    /** A day `offset` days from today, as the date input holds it. */
-    const dayFromNow = (offset: number) => {
-      const d = new Date();
-      d.setDate(d.getDate() + offset);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    };
     const sentAwaitingAnswer = () =>
       quote({ status: 'SENT', actions: { createProject: false, edit: false, newVersion: true, statuses: ['ACCEPTED', 'DECLINED'] } }, { isLocked: true });
 

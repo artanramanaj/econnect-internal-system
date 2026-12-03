@@ -5,11 +5,20 @@ Express 5 + TypeScript (ESM: imports end in `.js`), Prisma 7 on PostgreSQL, zod 
 change done. `npm test` runs the only unit tests there are (Node's built-in runner): the
 quote pricing, VAT, approval-threshold and status-transition rules
 (`services/quotePricing.test.ts`), the quote PDF's content (`services/quotePdf.test.ts`),
-what a project takes from an accepted quote (`services/projectFigures.test.ts`) and the sales
-dashboard's periods and sums (`services/dashboardFigures.test.ts`); keep them passing when
-touching `services/quotePricing.ts`, `services/quoteStatus.ts`, `services/quotePdf.ts`,
-`services/projectFigures.ts` or `services/dashboardFigures.ts`. A new test file has to be
-added to the `test` script in `package.json`, which lists them one by one.
+what a project takes from an accepted quote (`services/projectFigures.test.ts`), the sales
+dashboard's periods and sums (`services/dashboardFigures.test.ts`), and notifications: who is
+told (`services/notificationRules.test.ts`), the live stream's registry
+(`services/notificationHub.test.ts`), the stream endpoint over real HTTP
+(`controllers/notificationStream.test.ts`) and the after-commit queue
+(`lib/afterCommit.test.ts`); keep them passing when touching `services/quotePricing.ts`,
+`services/quoteStatus.ts`, `services/quotePdf.ts`, `services/projectFigures.ts`,
+`services/dashboardFigures.ts` or the files those notification tests name. None of them needs
+a database. A new test file has to be added to the `test` script in `package.json`, which
+lists them one by one.
+
+A transaction that calls `notify(tx, …)` — directly or through `createProjectForQuote` — is
+opened with `transaction()` from `lib/afterCommit.ts`, never `prisma.$transaction`: see
+"Notifications" in the root `CLAUDE.md`.
 
 `npm run setting` lists the `app_settings` values (approval threshold, eConnect's company
 details for the quote PDF); `npm run setting -- <key> "<value>"` sets one. Quote PDFs are

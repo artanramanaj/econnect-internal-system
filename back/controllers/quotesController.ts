@@ -39,6 +39,7 @@ import {
   type UpdateQuoteInput,
 } from "../validators/quotes.schema.js";
 import { paginate } from "../utils/pagination.js";
+import { dateToDay, dayToDate } from "../utils/day.js";
 import { actorId } from "../utils/actor.js";
 import { vatInForceToday } from "../utils/vat.js";
 import { t } from "../i18n/index.js";
@@ -143,6 +144,7 @@ const detailSelect = {
   title: true,
   label: true,
   status: true,
+  quoteDate: true,
   validUntil: true,
   paymentTerms: true,
   notes: true,
@@ -171,6 +173,7 @@ const listSelect = {
   title: true,
   label: true,
   status: true,
+  quoteDate: true,
   createdAt: true,
   partner: { select: partnerSelect },
   createdBy: { select: userSelect },
@@ -273,7 +276,8 @@ function toRevisionHead(row: RevisionHeadRow, withCost: boolean) {
 
 function toDetail(row: DetailRow, viewer: QuoteRights) {
   const withCost = viewer.mayViewCost;
-  const { revisions, _count, validUntil, partner, createdBy, statusChanges, project, ...quote } = row;
+  const { revisions, _count, quoteDate, validUntil, partner, createdBy, statusChanges, project, ...quote } =
+    row;
   const current = revisions[0];
   if (!current) {
     throw new Error(`quote ${row.id} has no current revision`);
@@ -291,6 +295,7 @@ function toDetail(row: DetailRow, viewer: QuoteRights) {
 
   return {
     ...quote,
+    quoteDate: dateToDay(quoteDate),
     validUntil: toDay(validUntil),
     partner,
     createdBy: toPerson(createdBy),
@@ -347,6 +352,7 @@ function toListRow(row: ListRow, viewer: QuoteRights) {
     title: row.title,
     label: row.label,
     status: row.status,
+    quoteDate: dateToDay(row.quoteDate),
     createdAt: row.createdAt,
     partner: row.partner,
     createdBy: toPerson(row.createdBy),
@@ -399,12 +405,12 @@ export async function getQuotes(req: Request, res: Response) {
   const filters: Prisma.QuoteWhereInput = {
     ...(partnerId ? { partnerId } : {}),
     ...(createdById ? { createdById } : {}),
+    // By the quote date, the one the list shows: a DATE, so both ends are inclusive days.
     ...(dateFrom || dateTo
       ? {
-          createdAt: {
-            ...(dateFrom ? { gte: new Date(`${dateFrom}T00:00:00Z`) } : {}),
-            // Up to the end of the "to" day.
-            ...(dateTo ? { lt: new Date(Date.parse(`${dateTo}T00:00:00Z`) + 86_400_000) } : {}),
+          quoteDate: {
+            ...(dateFrom ? { gte: dayToDate(dateFrom) } : {}),
+            ...(dateTo ? { lte: dayToDate(dateTo) } : {}),
           },
         }
       : {}),
@@ -609,8 +615,9 @@ export async function postStatus(req: Request, res: Response) {
 /** The project of a quote that was accepted without one. */
 export async function postProject(req: Request, res: Response) {
   const id = parseId(req.params.id as string);
-  const project = await createMissingProject(id, req.body as CreateProjectInput);
-  const quote = await loadDetail(id, await viewerOf(actorId(req)));
+  const me = actorId(req);
+  const project = await createMissingProject(id, req.body as CreateProjectInput, me);
+  const quote = await loadDetail(id, await viewerOf(me));
 
   res
     .status(StatusCodes.CREATED)

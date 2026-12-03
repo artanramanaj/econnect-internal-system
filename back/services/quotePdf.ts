@@ -10,6 +10,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import type { CompanyDetails } from "../constants/quote.constants.js";
 import type { Language } from "../i18n/languages.js";
+import { personName, personSelect } from "../utils/person.js";
 import { discardQuotePdf, quotePdfFileName, quotePdfPath } from "../utils/quotePdfStorage.js";
 import { totalise } from "./quotePricing.js";
 import { getCompanyDetails } from "./settingsService.js";
@@ -63,17 +64,6 @@ const COLORS = {
 
 // ---------- data ----------
 
-const personSelect = {
-  username: true,
-  employee: { select: { firstName: true, lastName: true } },
-} as const satisfies Prisma.UserSelect;
-
-type PersonRow = Prisma.UserGetPayload<{ select: typeof personSelect }>;
-
-function personName(user: PersonRow): string {
-  return user.employee ? `${user.employee.firstName} ${user.employee.lastName}`.trim() : user.username;
-}
-
 export interface QuotePdfLine {
   section: string | null;
   sku: string | null;
@@ -92,7 +82,7 @@ export interface QuotePdfData {
   /** "1.0" */
   version: string;
   title: string;
-  /** The day the quote is dated: when it was sent, or today for a preview. */
+  /** The day the quote is dated, as chosen in the editor (a DATE column). */
   date: Date;
   validUntil: Date | null;
   paymentTerms: string | null;
@@ -137,6 +127,7 @@ export async function loadPdfData(
     select: {
       quoteNumber: true,
       title: true,
+      quoteDate: true,
       validUntil: true,
       paymentTerms: true,
       notes: true,
@@ -197,7 +188,7 @@ export async function loadPdfData(
       quoteNumber: quote.quoteNumber,
       version,
       title: quote.title,
-      date: revision.sentAt ?? new Date(),
+      date: quote.quoteDate,
       validUntil: quote.validUntil,
       paymentTerms: quote.paymentTerms,
       notes: quote.notes,
@@ -249,8 +240,7 @@ function formatters(lang: Language) {
   const unitPrice = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 4 });
   const quantity = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
   const percent = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  // Kosovo's time zone (CET/CEST); DATE columns are calendar days, read in UTC.
-  const timestamp = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Belgrade" });
+  // DATE columns are calendar days, read in UTC.
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
 
   // Intl's typings predate string input, which the runtime supports.
@@ -260,7 +250,6 @@ function formatters(lang: Language) {
     unitPrice: (value: string) => tidySpaces((unitPrice as Exact).format(value)),
     quantity: (value: string) => tidySpaces((quantity as Exact).format(value)),
     percent: (value: string) => `${tidySpaces((percent as Exact).format(value))}%`,
-    timestamp: (value: Date) => timestamp.format(value),
     day: (value: Date) => day.format(value),
   };
 }
@@ -330,7 +319,7 @@ export function buildQuoteDocument(
   const facts: [string, string][] = [
     [t("pdf.number"), data.quoteNumber],
     [t("pdf.version"), data.version],
-    [t("pdf.date"), f.timestamp(data.date)],
+    [t("pdf.date"), f.day(data.date)],
   ];
   if (data.validUntil) facts.push([t("pdf.validUntil"), f.day(data.validUntil)]);
 
@@ -587,8 +576,7 @@ export interface FrozenPdf {
 /**
  * Renders one revision's PDF for good — no preview mark — and writes it to
  * disk. The caller stores the columns in its own transaction and deletes the
- * file if that transaction fails. `date` is the day printed on it (the moment
- * the quote is marked sent); by default the revision's sentAt.
+ * file if that transaction fails.
  *
  * Read through the pool, not the caller's transaction: Prisma sends the nested
  * reads at once, which one transaction connection must not take (pg 9 refuses
@@ -599,13 +587,11 @@ export async function writeFrozenPdf(
   quoteId: number,
   revisionId: number,
   lang: Language,
-  date?: Date,
 ): Promise<FrozenPdf> {
   const loaded = await loadPdfData(prisma, quoteId, revisionId);
   if (!loaded) {
     throw new Error(`quote ${quoteId} has no revision ${revisionId}`);
   }
-  if (date) loaded.data.date = date;
 
   const bytes = await renderPdf(
     buildQuoteDocument(loaded.data, await getCompanyDetails(), lang, { preview: false }),
@@ -628,7 +614,7 @@ export function frozenColumns(frozen: FrozenPdf) {
 
 /**
  * A revision that was marked sent before PDFs existed has none stored: the
- * first download freezes it, dated when it was sent. If two downloads race,
+ * first download freezes it. If two downloads race,
  * the first one's file wins and the other's is deleted. Returns the stored
  * file name.
  */

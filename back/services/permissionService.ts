@@ -1,5 +1,20 @@
 import { prisma } from "../lib/prisma.js";
+import type { Prisma } from "../generated/prisma/client.js";
 import type { PermissionScope } from "../generated/prisma/enums.js";
+
+/**
+ * The accounts that hold any of these permissions, at either scope, and can
+ * sign in: who may run a project, who can approve a quote, who is told about
+ * an event.
+ */
+export function holdersWhere(codes: readonly string[]) {
+  return {
+    status: "ACTIVE",
+    roles: {
+      some: { role: { permissions: { some: { permission: { code: { in: [...codes] } } } } } },
+    },
+  } satisfies Prisma.UserWhereInput;
+}
 
 export interface EffectivePermission {
   code: string;

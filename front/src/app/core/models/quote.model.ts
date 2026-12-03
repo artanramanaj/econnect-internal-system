@@ -52,6 +52,8 @@ export interface QuoteRow {
   title: string;
   label: string | null;
   status: QuoteStatus;
+  /** The day the quote is dated: "2026-12-20". */
+  quoteDate: string;
   createdAt: string;
   partner: QuotePartner;
   createdBy: Person;
@@ -183,6 +185,8 @@ export interface QuoteDetail {
   title: string;
   label: string | null;
   status: QuoteStatus;
+  /** The day the quote is dated, chosen when it is written (any day): "2026-12-20". */
+  quoteDate: string;
   /** "2026-12-31" */
   validUntil: string | null;
   paymentTerms: string | null;
@@ -279,6 +283,7 @@ interface QuoteHeaderInput {
   siteId: number | null;
   title: string;
   label: string | null;
+  quoteDate: string;
   validUntil: string | null;
   paymentTerms: string | null;
   notes: string | null;
@@ -316,7 +321,7 @@ export interface CreateProjectRequest {
   contractDeadline: string;
 }
 
-export type QuoteSortField = 'createdAt' | 'quoteNumber' | 'title' | 'status';
+export type QuoteSortField = 'quoteDate' | 'quoteNumber' | 'title' | 'status';
 
 /** What one load of the list asks for. Empty strings mean "no filter". */
 export interface QuoteQuery {

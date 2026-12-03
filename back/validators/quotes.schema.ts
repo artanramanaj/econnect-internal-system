@@ -85,6 +85,8 @@ const header = {
   siteId: z.number().int().positive().nullable().optional(),
   title: z.string().trim().min(2, "validation.quoteTitleRequired").max(160),
   label: optionalText(80),
+  // Any day: a quote may be dated earlier or later than the day it is typed in.
+  quoteDate: isoDate,
   validUntil: isoDate.nullable().optional(),
   paymentTerms: optionalText(160),
   notes: optionalText(4000),
@@ -153,9 +155,9 @@ export const rejectQuoteSchema = z.strictObject({
 });
 export type RejectQuoteInput = z.infer<typeof rejectQuoteSchema>;
 
-export const QUOTE_SORT_FIELDS = ["createdAt", "quoteNumber", "title", "status"] as const;
+export const QUOTE_SORT_FIELDS = ["quoteDate", "quoteNumber", "title", "status"] as const;
 
-/** Search box, filters, sorting and pager of the Quotes list. */
+/** Search box, filters, sorting and pager of the Quotes list. The dates are the quote date's. */
 export const quoteQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(100).optional(),
   // Coerced: query-string values arrive as strings.
@@ -164,7 +166,7 @@ export const quoteQuerySchema = paginationQuerySchema.extend({
   dateFrom: isoDate.optional(),
   dateTo: isoDate.optional(),
   status: z.enum(QuoteStatus).optional(),
-  sortBy: z.enum(QUOTE_SORT_FIELDS).default("createdAt"),
+  sortBy: z.enum(QUOTE_SORT_FIELDS).default("quoteDate"),
   sortDir: z.enum(["asc", "desc"]).default("desc"),
 });
 export type QuoteQueryInput = z.infer<typeof quoteQuerySchema>;

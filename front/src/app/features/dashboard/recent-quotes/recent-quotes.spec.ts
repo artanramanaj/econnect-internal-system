@@ -13,8 +13,7 @@ const QUOTE: DashboardQuote = {
   version: '1.0',
   title: 'Warehouse CCTV',
   client: 'Northgate Logistics',
-  // Midday, so the day is the same in whatever zone the spec runs.
-  createdAt: '2026-11-25T12:00:00.000Z',
+  quoteDate: '2026-11-25',
   subtotal: '1320.00',
   status: 'DRAFT',
 };

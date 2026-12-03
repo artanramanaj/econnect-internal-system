@@ -87,7 +87,7 @@
     />
   </div>
 
-  <div class="overflow-x-auto">
+  <div class="overflow-x-auto scrollbar-primary">
     <table class="w-full min-w-225 border-collapse">
       <thead>
         <tr class="text-left text-muted">
@@ -101,9 +101,9 @@
               {{ 'quotes.list.clientProject' | translate }} {{ arrow('title') }}
             </button>
           </th>
-          <th class="py-2.5 px-2 border-b border-card-border" [attr.aria-sort]="ariaSort('createdAt')">
-            <button type="button" (click)="onSort('createdAt')" class="p-0 border-0 bg-transparent text-[12px] font-bold uppercase tracking-wider text-muted cursor-pointer hover:text-dark-blue">
-              {{ 'quotes.list.date' | translate }} {{ arrow('createdAt') }}
+          <th class="py-2.5 px-2 border-b border-card-border" [attr.aria-sort]="ariaSort('quoteDate')">
+            <button type="button" (click)="onSort('quoteDate')" class="p-0 border-0 bg-transparent text-[12px] font-bold uppercase tracking-wider text-muted cursor-pointer hover:text-dark-blue">
+              {{ 'quotes.list.date' | translate }} {{ arrow('quoteDate') }}
             </button>
           </th>
           <th class="py-2.5 px-2 border-b border-card-border text-right">
@@ -153,7 +153,7 @@
             </td>
 
             <td class="py-2.5 px-2 border-b border-row-border text-muted-strong whitespace-nowrap numeric">
-              {{ day(row.createdAt) }}
+              {{ day(row.quoteDate) }}
             </td>
 
             <td class="py-2.5 px-2 border-b border-row-border text-right numeric font-semibold whitespace-nowrap">

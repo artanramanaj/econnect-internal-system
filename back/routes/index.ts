@@ -10,6 +10,7 @@ import partnersRoutes from "./partnersRoutes.js";
 import quotesRoutes from "./quotesRoutes.js";
 import projectsRoutes from "./projectsRoutes.js";
 import dashboardRoutes from "./dashboardRoutes.js";
+import notificationsRoutes from "./notificationsRoutes.js";
 
 const router = Router();
 
@@ -27,5 +28,6 @@ router.use("/partners", partnersRoutes);
 router.use("/quotes", quotesRoutes);
 router.use("/projects", projectsRoutes);
 router.use("/dashboard", dashboardRoutes);
+router.use("/notifications", notificationsRoutes);
 
 export default router;

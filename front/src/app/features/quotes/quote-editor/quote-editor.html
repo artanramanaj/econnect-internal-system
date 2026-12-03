@@ -78,7 +78,7 @@
         type="button"
         (click)="save()"
         [disabled]="saving() || loading()"
-        class="h-11 px-5 rounded-[10px] border-0 bg-primary text-dark-blue font-bold cursor-pointer hover:brightness-95 disabled:opacity-60 disabled:cursor-not-allowed"
+        class="h-11 px-5 rounded-[10px] border-0 bg-primary text-white font-bold cursor-pointer hover:brightness-95 disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {{
           (saving()
@@ -96,7 +96,7 @@
         type="button"
         (click)="startNewVersion()"
         [disabled]="saving() || loading()"
-        class="h-11 px-5 rounded-[10px] border-0 bg-primary text-dark-blue font-bold cursor-pointer hover:brightness-95 disabled:opacity-60 disabled:cursor-not-allowed"
+        class="h-11 px-5 rounded-[10px] border-0 bg-primary text-white font-bold cursor-pointer hover:brightness-95 disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {{ 'quotes.editor.newVersion' | translate }}
       </button>
@@ -403,7 +403,7 @@
     <div [formGroup]="form" class="flex flex-col gap-5">
       <section
         [attr.aria-label]="'quotes.editor.details' | translate"
-        class="bg-white border border-card-border rounded-[14px] p-5 grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-4.5 items-start"
+        class="bg-white border border-card-border rounded-[14px] p-5 flex flex-row flex-wrap xl:flex-nowrap gap-4.5 items-start"
       >
         <app-partner-picker
           [partnerControl]="form.controls.partnerId"
@@ -418,7 +418,7 @@
           (create)="createPartner($event)"
         />
 
-        <div class="flex flex-col gap-1.5 min-w-0 col-span-full sm:col-span-2">
+        <div class="flex flex-col gap-1.5 min-w-0 flex-1 xl:flex-[1.5] basis-full sm:basis-[calc((100%-2.25rem)/3)] xl:basis-0">
           <label for="quote-title">{{ 'quotes.editor.title' | translate }}</label>
           <input
             id="quote-title"
@@ -431,21 +431,38 @@
           }
         </div>
 
-        <div class="flex flex-col gap-1.5 min-w-0">
+        <!-- Any day: earlier or later than today. -->
+        <div class="flex flex-col gap-1.5 min-w-0 flex-1 basis-full sm:basis-[calc((100%-2.25rem)/3)] xl:basis-0 xl:min-w-[130px]">
+          <label for="quote-date">{{ 'quotes.editor.quoteDate' | translate }}</label>
+          <input
+            id="quote-date"
+            type="date"
+            formControlName="quoteDate"
+            required
+            class="h-10.5 px-2.5 rounded-[9px] border border-input-border bg-white focus:outline-none focus:border-primary disabled:bg-gray disabled:text-muted-strong"
+          />
+          @if (form.controls.quoteDate.touched && form.controls.quoteDate.invalid) {
+            <app-error-message [message]="'quotes.editor.quoteDateRequired' | translate" />
+          }
+        </div>
+
+        <div class="flex flex-col gap-1.5 min-w-0 flex-1 basis-full sm:basis-[calc((100%-2.25rem)/3)] xl:basis-0 xl:min-w-[130px]">
           <label for="quote-valid">{{ 'quotes.editor.validUntil' | translate }}</label>
           <input
             id="quote-valid"
             type="date"
             formControlName="validUntil"
-            [min]="today()"
+            [min]="validUntilMin()"
             class="h-10.5 px-2.5 rounded-[9px] border border-input-border bg-white focus:outline-none focus:border-primary disabled:bg-gray disabled:text-muted-strong"
           />
-          @if (form.controls.validUntil.invalid) {
+          @if (form.controls.validUntil.hasError('beforeQuoteDate')) {
+            <app-error-message [message]="'quotes.editor.validUntilBeforeDate' | translate" />
+          } @else if (form.controls.validUntil.invalid) {
             <app-error-message [message]="'quotes.editor.validUntilPast' | translate" />
           }
         </div>
 
-        <div class="flex flex-col gap-1.5 min-w-0">
+        <div class="flex flex-col gap-1.5 min-w-0 flex-1 basis-full sm:basis-[calc((100%-2.25rem)/3)] xl:basis-0">
           <label for="quote-terms">{{ 'quotes.editor.paymentTerms' | translate }}</label>
           <input
             id="quote-terms"

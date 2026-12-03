@@ -84,6 +84,21 @@ export const routes: Routes = [
           import('./features/system-settings/system-settings').then((m) => m.SystemSettings),
       },
       {
+        // No guard: everyone has notifications of their own.
+        path: 'notifications',
+        loadComponent: () =>
+          import('./features/notifications/notifications').then((m) => m.Notifications),
+      },
+      {
+        // Writing one to other people is for admins and super admins.
+        path: 'notifications/send',
+        canActivate: [permissionGuard('notification.send')],
+        loadComponent: () =>
+          import('./features/notifications/send-notification/send-notification').then(
+            (m) => m.SendNotification,
+          ),
+      },
+      {
         path: 'users',
         canActivate: [permissionGuard('admin.users', 'admin.users.non_admin')],
         loadComponent: () => import('./features/admin/users/users').then((m) => m.Users),

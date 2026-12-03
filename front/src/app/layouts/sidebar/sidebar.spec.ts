@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
@@ -5,6 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { vi } from 'vitest';
 import { provideTranslateTesting } from '../../core/i18n/translate.testing';
 import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { ToastService } from '../../core/services/toast.service';
 import { Sidebar } from './sidebar';
 
@@ -13,8 +15,19 @@ describe('Sidebar', () => {
   let fixture: ComponentFixture<Sidebar>;
   let httpMock: HttpTestingController;
   let navigate: ReturnType<typeof vi.spyOn>;
+  /**
+   * The sidebar only opens and closes the notification stream and shows its
+   * count; the stream itself is tested with NotificationService.
+   */
+  let notifications: {
+    unread: ReturnType<typeof signal<number>>;
+    connect: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
+    notifications = { unread: signal(0), connect: vi.fn(), disconnect: vi.fn() };
+
     await TestBed.configureTestingModule({
       imports: [Sidebar],
       // Nav links need the router; AuthService injects HttpClient at construction.
@@ -23,6 +36,7 @@ describe('Sidebar', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideTranslateTesting(),
+        { provide: NotificationService, useValue: notifications },
       ],
     }).compileComponents();
 
@@ -56,8 +70,46 @@ describe('Sidebar', () => {
       '/daily-cost-engine',
       '/bom',
       '/quote-reconciler',
+      '/notifications',
       '/settings',
     ]);
+  });
+
+  describe('notifications', () => {
+    const pill = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('a[href="/notifications"] span + span');
+
+    it('should open the live stream while it is on screen and close it when it goes', () => {
+      expect(notifications.connect).toHaveBeenCalledTimes(1);
+      expect(notifications.disconnect).not.toHaveBeenCalled();
+
+      fixture.destroy();
+
+      expect(notifications.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('should show no count when nothing is unread', () => {
+      expect(pill()).toBeNull();
+    });
+
+    it('should show the unread count on the link, and follow it as it changes', async () => {
+      notifications.unread.set(3);
+      await fixture.whenStable();
+
+      expect(pill()?.textContent?.trim()).toBe('3');
+      expect(pill()?.getAttribute('aria-label')).toBe('3 unread');
+
+      notifications.unread.set(0);
+      await fixture.whenStable();
+      expect(pill()).toBeNull();
+    });
+
+    it('should cap the count at 99+', async () => {
+      notifications.unread.set(120);
+      await fixture.whenStable();
+
+      expect(pill()?.textContent?.trim()).toBe('99+');
+    });
   });
 
   it('should hide the users link without the admin permission', () => {

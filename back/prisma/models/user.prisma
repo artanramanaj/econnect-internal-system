@@ -25,6 +25,9 @@ model User {
   quoteStatusChanges QuoteStatusChange[]
   managedProjects    Project[]           @relation("ProjectPM")
 
+  notifications     NotificationRecipient[]
+  sentNotifications Notification[]          @relation("NotificationAuthor")
+
   @@map("users")
 }
 

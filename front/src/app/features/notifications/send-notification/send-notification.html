@@ -1,0 +1,240 @@
+<div class="min-h-screen bg-gray text-light-black flex flex-col">
+  <header
+    class="flex flex-wrap items-center gap-3 px-8 py-3 bg-white border-b border-card-border min-h-17.25"
+  >
+    <nav [attr.aria-label]="'common.breadcrumb' | translate" class="flex gap-2 text-muted">
+      <a routerLink="/notifications" class="text-muted no-underline hover:underline">
+        {{ 'notifications.title' | translate }}
+      </a>
+      <span aria-hidden="true">/</span>
+      <span class="text-light-black font-semibold">{{ 'notifications.send.title' | translate }}</span>
+    </nav>
+  </header>
+
+  <main class="px-8 pt-7 pb-12 flex flex-col gap-5">
+    <div class="flex flex-col gap-1">
+      <h1 class="m-0">{{ 'notifications.send.title' | translate }}</h1>
+      <p class="m-0 text-muted">{{ 'notifications.send.subtitle' | translate }}</p>
+    </div>
+
+    @if (error(); as message) {
+      <app-error-message variant="banner" [message]="message" [details]="errorDetails()" />
+    }
+
+    <div class="flex flex-wrap items-start gap-5">
+      <section
+        aria-labelledby="compose-heading"
+        class="flex-[1_1_380px] max-w-150 min-w-0 bg-white border border-card-border rounded-[14px] p-5 flex flex-col gap-3"
+      >
+        <h6 id="compose-heading" class="m-0">{{ 'notifications.send.heading' | translate }}</h6>
+
+        <form [formGroup]="form" (ngSubmit)="send()" class="flex flex-col gap-3.5">
+          <div class="flex flex-col gap-1.5">
+            <label for="notification-title">{{ 'notifications.send.titleLabel' | translate }}</label>
+            <input
+              id="notification-title"
+              formControlName="title"
+              maxlength="150"
+              autocomplete="off"
+              class="h-10.5 px-3 rounded-[9px] border border-input-border bg-white placeholder:text-muted focus:outline-none focus:border-primary"
+            />
+            @if (form.controls.title.touched && form.controls.title.invalid) {
+              <app-error-message [message]="'notifications.send.titleRequired' | translate" />
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="notification-body">{{ 'notifications.send.bodyLabel' | translate }}</label>
+            <textarea
+              id="notification-body"
+              formControlName="body"
+              rows="5"
+              maxlength="2000"
+              class="px-3 py-2.5 rounded-[9px] border border-input-border bg-white text-[14px] font-[inherit] resize-y placeholder:text-muted focus:outline-none focus:border-primary"
+            ></textarea>
+            @if (form.controls.body.touched && form.controls.body.invalid) {
+              <app-error-message [message]="'notifications.send.bodyRequired' | translate" />
+            }
+          </div>
+
+          <fieldset class="m-0 p-0 border-0 flex flex-col gap-2">
+            <legend class="p-0 mb-1.5 text-[14px]">{{ 'notifications.send.audience' | translate }}</legend>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="audience"
+                [checked]="audience() === 'ALL'"
+                (change)="setAudience('ALL')"
+                class="accent-primary"
+              />
+              {{ 'notifications.send.all' | translate: { count: users().length } }}
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="audience"
+                [checked]="audience() === 'SELECTED'"
+                (change)="setAudience('SELECTED')"
+                class="accent-primary"
+              />
+              {{ 'notifications.send.selected' | translate }}
+            </label>
+          </fieldset>
+
+          @if (audience() === 'SELECTED') {
+            <div class="flex flex-col gap-2">
+              <input
+                type="search"
+                [value]="searchTerm()"
+                (input)="onSearch($event)"
+                [attr.aria-label]="'notifications.send.search' | translate"
+                [placeholder]="'notifications.send.searchPlaceholder' | translate"
+                class="h-10 px-3 rounded-[9px] border border-input-border bg-white placeholder:text-muted focus:outline-none focus:border-primary"
+              />
+              <ul
+                [attr.aria-label]="'notifications.send.selected' | translate"
+                class="m-0 p-0 list-none max-h-64 overflow-y-auto scrollbar-primary rounded-[9px] border border-card-border"
+              >
+                @for (user of matches(); track user.id) {
+                  <li class="border-b border-row-border last:border-b-0">
+                    <label class="flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-table-head">
+                      <input
+                        type="checkbox"
+                        [checked]="selected().has(user.id)"
+                        (change)="toggle(user.id)"
+                        class="accent-primary"
+                      />
+                      <span class="flex-1 min-w-0 flex flex-col">
+                        <span class="font-medium truncate">{{ user.name }}</span>
+                        <small class="text-muted truncate">{{ user.username }}</small>
+                      </span>
+                      <small class="shrink-0 text-muted">{{ user.roles | roleName }}</small>
+                    </label>
+                  </li>
+                } @empty {
+                  <li class="px-3 py-4 text-center text-muted">
+                    <small>{{ 'notifications.send.noMatch' | translate }}</small>
+                  </li>
+                }
+              </ul>
+              <small class="text-muted">
+                {{ 'notifications.send.selectedCount' | translate: { count: selected().size } }}
+              </small>
+            </div>
+          }
+
+          @if (fromSystem() !== null) {
+            <!-- Said before sending: recipients never see who is behind "System". -->
+            <p data-signed-as class="m-0 p-3 rounded-[10px] bg-gray text-muted-strong">
+              {{
+                fromSystem()
+                  ? ('notifications.send.signedSystem' | translate)
+                  : ('notifications.send.signedName' | translate: { name: displayName() })
+              }}
+            </p>
+          }
+
+          <button
+            type="submit"
+            [disabled]="sending() || form.invalid || recipientCount() === 0"
+            class="h-11 rounded-[10px] bg-primary text-white font-bold cursor-pointer hover:brightness-95 disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            @if (sending()) {
+              {{ 'notifications.send.sending' | translate }}
+            } @else if (recipientCount() === 1) {
+              {{ 'notifications.send.submitOne' | translate }}
+            } @else if (recipientCount() > 1) {
+              {{ 'notifications.send.submitMany' | translate: { count: recipientCount() } }}
+            } @else {
+              {{ 'notifications.send.submit' | translate }}
+            }
+          </button>
+        </form>
+      </section>
+
+      <!-- A wide basis: beside the form on a wide screen, below it when the table would be squeezed. -->
+      <section
+        aria-labelledby="sent-heading"
+        class="flex-[2_1_760px] min-w-0 bg-white border border-card-border rounded-[14px]"
+      >
+        <div class="px-5 py-4 border-b border-card-border">
+          <h6 id="sent-heading" class="m-0">
+            {{ 'notifications.sent.heading' | translate }}
+            <span class="text-muted">· {{ sentMeta().total }}</span>
+          </h6>
+        </div>
+
+        <div class="overflow-x-auto scrollbar-primary">
+          <table class="w-full min-w-180 border-collapse">
+            <thead>
+              <tr class="text-left text-muted text-[12px] font-bold uppercase tracking-wider">
+                <th class="py-2.5 pl-5 pr-2 border-b border-card-border">{{ 'notifications.sent.notification' | translate }}</th>
+                <th class="py-2.5 px-2 border-b border-card-border">{{ 'notifications.sent.sentTo' | translate }}</th>
+                <th class="py-2.5 px-2 border-b border-card-border">{{ 'notifications.sent.read' | translate }}</th>
+                @if (seesAllSent()) {
+                  <th class="py-2.5 px-2 border-b border-card-border">{{ 'notifications.sent.sentBy' | translate }}</th>
+                }
+                <th class="py-2.5 pr-5 pl-2 border-b border-card-border">{{ 'notifications.sent.date' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of sent(); track row.id) {
+                <tr class="align-top">
+                  <td class="py-2.5 pl-5 pr-2 border-b border-row-border">
+                    <span class="flex flex-col">
+                      <span class="font-medium">{{ row.title }}</span>
+                      <small class="text-muted line-clamp-2 whitespace-pre-line wrap-break-word">{{ row.body }}</small>
+                    </span>
+                  </td>
+                  <td class="py-2.5 px-2 border-b border-row-border whitespace-nowrap">
+                    @if (row.toAll) {
+                      {{ 'notifications.sent.allUsers' | translate }}
+                    } @else if (row.recipients === 1) {
+                      {{ 'notifications.sent.usersOne' | translate }}
+                    } @else {
+                      {{ 'notifications.sent.usersMany' | translate: { count: row.recipients } }}
+                    }
+                  </td>
+                  <td class="py-2.5 px-2 border-b border-row-border whitespace-nowrap numeric">
+                    {{ row.read }} / {{ row.recipients }}
+                  </td>
+                  @if (seesAllSent()) {
+                    <td class="py-2.5 px-2 border-b border-row-border whitespace-nowrap">
+                      <span class="flex flex-col">
+                        <span>{{ row.sentBy ?? ('common.none' | translate) }}</span>
+                        @if (row.fromSystem) {
+                          <small class="text-muted">{{ 'notifications.sent.asSystem' | translate }}</small>
+                        }
+                      </span>
+                    </td>
+                  }
+                  <td class="py-2.5 pr-5 pl-2 border-b border-row-border whitespace-nowrap text-muted-strong">
+                    {{ when(row.createdAt) }}
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="seesAllSent() ? 5 : 4" class="px-5 py-8 text-center text-muted">
+                    {{ (sentLoading() ? 'common.loading' : 'notifications.sent.empty') | translate }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (sentMeta().totalPages > 1) {
+          <div class="flex justify-end px-5 py-3 border-t border-card-border">
+            <app-pagination
+              [label]="'notifications.sent.pagesLabel' | translate"
+              [page]="sentMeta().page"
+              [pageSize]="sentMeta().pageSize"
+              [total]="sentMeta().total"
+              (pageChange)="onSentPage($event)"
+            />
+          </div>
+        }
+      </section>
+    </div>
+  </main>
+</div>

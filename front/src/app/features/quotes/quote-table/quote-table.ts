@@ -39,7 +39,7 @@ export interface QuoteSort {
   sortDir: 'asc' | 'desc';
 }
 
-export const DEFAULT_QUOTE_SORT: QuoteSort = { sortBy: 'createdAt', sortDir: 'desc' };
+export const DEFAULT_QUOTE_SORT: QuoteSort = { sortBy: 'quoteDate', sortDir: 'desc' };
 
 @Component({
   selector: 'app-quote-table',
@@ -105,7 +105,7 @@ export class QuoteTable {
         ? current.sortDir === 'asc'
           ? 'desc'
           : 'asc'
-        : field === 'createdAt'
+        : field === 'quoteDate'
           ? 'desc'
           : 'asc';
     this.sortChange.emit({ sortBy: field, sortDir });
@@ -132,12 +132,17 @@ export class QuoteTable {
     return row.partner.tradeName || row.partner.legalName;
   }
 
-  /** Called from the template, so it re-renders in the new language on a switch. */
-  day(iso: string): string {
-    return new Date(iso).toLocaleDateString(this.language.locale(), {
+  /**
+   * A calendar day ("2026-12-20"), read in UTC so no time zone moves it to
+   * the day before. Called from the template, so it re-renders in the new
+   * language on a switch.
+   */
+  day(day: string): string {
+    return new Date(`${day}T00:00:00Z`).toLocaleDateString(this.language.locale(), {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
+      timeZone: 'UTC',
     });
   }
 

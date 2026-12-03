@@ -1,0 +1,70 @@
+// ---------- notifications ----------
+//
+// In-app only (see CLAUDE.md, "Notifications"). Two tables: one row per event
+// or message, one row per person who received it, so "read" is each person's
+// own and a broadcast to thirty people is 1 + 30 rows.
+//  - Automatic notifications store a TYPE and the PARAMS of their text, never
+//    the text: the client translates, so a language switch re-renders them.
+//  - Manual ones store the text as typed. It is the sender's own words.
+//  - A notification is written in the transaction of the event it reports, and
+//    pushed to open browsers only once that transaction has committed.
+
+enum NotificationType {
+  QUOTE_PENDING_APPROVAL // saved below the threshold by someone who cannot approve
+  QUOTE_APPROVED
+  QUOTE_REJECTED
+  QUOTE_ACCEPTED // and its project created
+  USER_REGISTERED // an account waiting for activation
+  MANUAL // typed by an admin or a super admin
+}
+
+/// One event or one message; who received it is in notification_recipients.
+model Notification {
+  id          Int              @id @default(autoincrement())
+  type        NotificationType
+  /// Automatic types: the values the client puts into the translated text
+  /// (quote number, names, rejection note), copied when the event happened.
+  params      Json?
+  /// MANUAL only: the text as typed. Never translated.
+  title       String?          @db.VarChar(150)
+  body        String?          @db.VarChar(2000)
+  /// What recipients see as the sender: true for every automatic one and for a
+  /// manual one sent by a super admin. Decided when written, so a later change
+  /// of group does not rewrite history.
+  fromSystem  Boolean          @default(true) @map("from_system")
+  /// MANUAL: addressed to every active user rather than to a selection.
+  toAll       Boolean          @default(false) @map("to_all")
+  /// The person behind it: who rejected, accepted, saved or sent. Recorded even
+  /// when recipients see "System". Null when nobody was signed in (a
+  /// registration).
+  createdById Int?             @map("created_by_id")
+  quoteId     Int?             @map("quote_id")
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  createdBy  User?                   @relation("NotificationAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  quote      Quote?                  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  recipients NotificationRecipient[]
+
+  // The sent list: MANUAL, newest first.
+  @@index([type, createdAt])
+  @@index([createdById])
+  @@index([quoteId])
+  @@map("notifications")
+}
+
+/// One row per person who received it; read_at is theirs alone.
+model NotificationRecipient {
+  userId         Int       @map("user_id")
+  notificationId Int       @map("notification_id")
+  readAt         DateTime? @map("read_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  // User first: the inbox reads "mine, newest first".
+  @@id([userId, notificationId])
+  // The unread count.
+  @@index([userId, readAt])
+  @@index([notificationId])
+  @@map("notification_recipients")
+}

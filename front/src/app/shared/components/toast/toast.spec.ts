@@ -55,6 +55,15 @@ describe('Toast', () => {
     expect(stub.calls).toHaveLength(2);
   });
 
+  it('should show markup in a text as written, never as HTML', async () => {
+    // The library renders a string as HTML; a notification carries words
+    // someone else typed.
+    host.message.set({ text: '<img src="x"> Tom & "Co"', type: 'info' });
+    await fixture.whenStable();
+
+    expect(stub.calls).toEqual([['info', '&lt;img src=&quot;x&quot;&gt; Tom &amp; &quot;Co&quot;']]);
+  });
+
   it('should ignore an empty text', async () => {
     host.message.set({ text: '', type: 'success' });
     await fixture.whenStable();

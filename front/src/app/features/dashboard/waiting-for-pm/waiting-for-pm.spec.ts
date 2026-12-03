@@ -13,7 +13,7 @@ const QUOTE: DashboardQuote = {
   version: '1.1',
   title: 'Office access control',
   client: 'Arena Business Center',
-  createdAt: '2026-10-02T12:00:00.000Z',
+  quoteDate: '2026-10-02',
   subtotal: '15620.00',
   status: 'ACCEPTED',
 };

@@ -18,6 +18,7 @@ import {
   type Period,
 } from "../services/dashboardFigures.js";
 import { actorId } from "../utils/actor.js";
+import { dateToDay } from "../utils/day.js";
 
 /*
  * The sales dashboard: one read, GET /api/dashboard. The arithmetic lives in
@@ -75,7 +76,7 @@ const quoteSelect = {
   quoteNumber: true,
   title: true,
   status: true,
-  createdAt: true,
+  quoteDate: true,
   partner: { select: { legalName: true, tradeName: true } },
   revisions: {
     where: { isCurrent: true },
@@ -94,7 +95,8 @@ function toQuoteRow(row: QuoteRow) {
     title: row.title,
     // The name the client goes by, as the Quotes list shows it.
     client: row.partner.tradeName || row.partner.legalName,
-    createdAt: row.createdAt,
+    // The day the quote is dated, as the Quotes list shows it.
+    quoteDate: dateToDay(row.quoteDate),
     subtotal: current ? current.subtotal.toFixed(2) : null,
     status: row.status,
   };

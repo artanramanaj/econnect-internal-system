@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { StatusCodes } from "http-status-codes";
 import { prisma } from "../lib/prisma.js";
+import { transaction } from "../lib/afterCommit.js";
 import { customError } from "../middlewares/errorHandler.js";
 import {
   signAccessToken,
@@ -12,6 +13,7 @@ import {
 import { isUniqueViolation } from "../utils/prismaErrors.js";
 import type { RegisterInput } from "../validators/auth.schema.js";
 import type { Language } from "../i18n/languages.js";
+import { notify } from "./notificationService.js";
 
 const SALT_ROUNDS = 10;
 
@@ -88,7 +90,8 @@ export function toPublicUser(user: UserRow): PublicUser {
 /**
  * Create an Employee + a PENDING User + the requested UserRole in one
  * transaction. The user cannot sign in until an administrator sets the
- * status to ACTIVE.
+ * status to ACTIVE — so the people who can do that are notified, in that
+ * same transaction.
  */
 export async function registerUser(input: RegisterInput): Promise<PublicUser> {
   const role = await prisma.role.findUnique({ where: { code: input.requestedRoleCode } });
@@ -99,7 +102,7 @@ export async function registerUser(input: RegisterInput): Promise<PublicUser> {
   const hashedPassword = await bcrypt.hash(input.password, SALT_ROUNDS);
 
   try {
-    const created = await prisma.$transaction(async (tx) => {
+    const created = await transaction(async (tx) => {
       const employee = await tx.employee.create({
         data: {
           firstName: input.firstName,
@@ -109,7 +112,7 @@ export async function registerUser(input: RegisterInput): Promise<PublicUser> {
         },
       });
 
-      return tx.user.create({
+      const user = await tx.user.create({
         data: {
           username: input.username,
           email: input.email,
@@ -120,6 +123,18 @@ export async function registerUser(input: RegisterInput): Promise<PublicUser> {
         },
         ...userWithRelations,
       });
+
+      // Nobody is signed in: there is no actor, and the newcomer is not told.
+      await notify(tx, {
+        type: "USER_REGISTERED",
+        params: {
+          name: `${input.firstName} ${input.lastName}`.trim(),
+          username: input.username,
+        },
+        actorId: null,
+      });
+
+      return user;
     });
 
     return toPublicUser(created);

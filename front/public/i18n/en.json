@@ -32,6 +32,8 @@
     "dailyCostEngine": "Daily Cost Engine",
     "bom": "Bill of Materials (BoM)",
     "quoteReconciler": "Quote Reconciler",
+    "notifications": "Notifications",
+    "unreadNotifications": "{{count}} unread",
     "users": "Users & roles",
     "settings": "System Settings",
     "logout": "Logout"
@@ -441,7 +443,10 @@
       "title": "Project name",
       "titleRequired": "Project name must be at least 2 characters",
       "validUntil": "Valid until",
+      "quoteDate": "Quote date",
+      "quoteDateRequired": "Choose the quote date",
       "validUntilPast": "Valid until cannot be before today",
+      "validUntilBeforeDate": "Valid until cannot be before the quote date",
       "paymentTerms": "Payment terms",
       "notes": "Notes to client",
       "notesHint": "(printed on the PDF)",
@@ -714,6 +719,80 @@
     "REDUCED": "Reduced",
     "ZERO": "Zero"
   },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "What happened to the quotes and accounts you look after, and messages sent to you.",
+    "heading": "Your notifications",
+    "views": "Show",
+    "all": "All",
+    "unread": "Unread",
+    "unreadMark": "Unread:",
+    "markAllRead": "Mark all as read",
+    "sendButton": "Send notification",
+    "empty": "You have no notifications yet.",
+    "emptyUnread": "Nothing unread. You are up to date.",
+    "sender": {
+      "system": "System"
+    },
+    "types": {
+      "QUOTE_PENDING_APPROVAL": {
+        "title": "Quote {{quoteNumber}} is waiting for approval",
+        "text": "{{actorName}} saved it below the minimum markup. It cannot be sent until it is approved or rejected."
+      },
+      "QUOTE_APPROVED": {
+        "title": "Quote {{quoteNumber}} was approved",
+        "text": "{{actorName}} approved it. It can now be sent to the client."
+      },
+      "QUOTE_REJECTED": {
+        "title": "Quote {{quoteNumber}} was rejected",
+        "text": "{{actorName}} sent it back to draft: {{note}}"
+      },
+      "QUOTE_ACCEPTED": {
+        "title": "Quote {{quoteNumber}} was accepted",
+        "text": "Project {{projectNumber}} was created. Project manager: {{pmName}}."
+      },
+      "USER_REGISTERED": {
+        "title": "New account waiting for activation",
+        "text": "{{name}} ({{username}}) registered and cannot sign in until the account is activated."
+      }
+    },
+    "send": {
+      "title": "Send notification",
+      "subtitle": "Write to everyone or to chosen users. It appears in their notifications at once.",
+      "heading": "New notification",
+      "titleLabel": "Title",
+      "titleRequired": "Title must be at least 2 characters",
+      "bodyLabel": "Message",
+      "bodyRequired": "Message must be at least 2 characters",
+      "audience": "Recipients",
+      "all": "All users ({{count}})",
+      "selected": "Selected users",
+      "search": "Search users",
+      "searchPlaceholder": "Name or username",
+      "noMatch": "No user matches.",
+      "selectedCount": "{{count}} selected",
+      "signedSystem": "Recipients will see this as sent by System.",
+      "signedName": "Recipients will see this as sent by {{name}}.",
+      "submit": "Send",
+      "submitOne": "Send to 1 user",
+      "submitMany": "Send to {{count}} users",
+      "sending": "Sending…"
+    },
+    "sent": {
+      "heading": "Sent notifications",
+      "notification": "Notification",
+      "sentTo": "Sent to",
+      "allUsers": "All users",
+      "usersOne": "1 user",
+      "usersMany": "{{count}} users",
+      "read": "Read",
+      "sentBy": "Sent by",
+      "asSystem": "shown as System",
+      "date": "Sent",
+      "empty": "Nothing has been sent yet.",
+      "pagesLabel": "Sent notification pages"
+    }
+  },
   "matrix": {
     "areas": {
       "quotes": "Quotes",
@@ -738,7 +817,8 @@
       "fieldAssignment": "View own assignments",
       "reportProject": "Project reports",
       "adminUsers": "Manage users & groups",
-      "adminSettings": "Settings & Sales DB sync"
+      "adminSettings": "Settings & Sales DB sync",
+      "notificationSend": "Send notifications to users"
     },
     "cells": {
       "own": "Own",
@@ -751,6 +831,9 @@
     "previousPage": "Previous page",
     "next": "Next",
     "nextPage": "Next page",
-    "page": "Page {{n}}"
+    "page": "Page {{n}}",
+    "loadMore": "Load more",
+    "loadingMore": "Loading more…",
+    "tryAgain": "Try again"
   }
 }

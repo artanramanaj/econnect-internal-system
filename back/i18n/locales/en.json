@@ -118,6 +118,7 @@
     "stale": "Someone else saved this quote in the meantime. Reload it and apply your changes again.",
     "notPendingApproval": "This quote is not waiting for approval.",
     "validUntilPast": "The \"valid until\" date cannot be before today.",
+    "validUntilBeforeDate": "The \"valid until\" date cannot be before the quote date.",
     "cannotApproveOwn": "You cannot approve or reject a quote you saved yourself.",
     "created": "Quote {{number}} created.",
     "saved": "Quote {{number}} saved as version {{version}}.",
@@ -161,6 +162,16 @@
     "invalidFilters": "Invalid search filters or page.",
     "notFound": "Client not found.",
     "added": "\"{{name}}\" added."
+  },
+  "notifications": {
+    "invalidId": "Invalid notification id.",
+    "invalidPage": "Invalid page.",
+    "notFound": "Notification not found.",
+    "invalidRecipients": "One of the people chosen does not exist or is no longer active.",
+    "noRecipients": "There is nobody to send this to.",
+    "sent_one": "Notification sent to {{count}} user.",
+    "sent_other": "Notification sent to {{count}} users.",
+    "allRead": "All notifications marked as read."
   },
   "validation": {
     "correctFields": "Please correct the highlighted fields.",
@@ -218,7 +229,10 @@
     "rejectionNoteRequired": "Say why the quote is rejected",
     "orderRefRequired": "Enter the client's order reference.",
     "projectManagerRequired": "Choose the project manager.",
-    "contractDeadlineRequired": "Enter the contract deadline."
+    "contractDeadlineRequired": "Enter the contract deadline.",
+    "notificationTitleRequired": "Title must be at least 2 characters",
+    "notificationBodyRequired": "Message must be at least 2 characters",
+    "recipientsRequired": "Choose at least one person"
   },
   "pdf": {
     "title": "Quote",

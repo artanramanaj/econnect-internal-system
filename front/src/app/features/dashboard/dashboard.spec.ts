@@ -41,7 +41,7 @@ const RESPONSE: DashboardResponse = {
       version: '1.0',
       title: 'Warehouse CCTV',
       client: 'Northgate Logistics',
-      createdAt: '2026-12-01T12:00:00.000Z',
+      quoteDate: '2026-12-01',
       subtotal: '1320.00',
       status: 'DRAFT',
     },
