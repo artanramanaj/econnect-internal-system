@@ -41,6 +41,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/products/products').then((m) => m.Products),
       },
       {
+        // Clients: partner.manage edits, partner.view (sales) looks.
+        path: 'partners',
+        canActivate: [permissionGuard('partner.view', 'partner.manage')],
+        loadComponent: () => import('./features/partners/partners').then((m) => m.Partners),
+      },
+      {
         path: 'quotes',
         canActivate: [permissionGuard('quote.manage', 'quote.accept', 'quote.approve')],
         loadComponent: () => import('./features/quotes/quotes').then((m) => m.Quotes),
@@ -79,7 +85,9 @@ export const routes: Routes = [
           import('./features/quote-reconciler/quote-reconciler').then((m) => m.QuoteReconciler),
       },
       {
+        // A super admin edits (admin.settings); an admin only looks.
         path: 'settings',
+        canActivate: [permissionGuard('admin.settings', 'admin.settings.view')],
         loadComponent: () =>
           import('./features/system-settings/system-settings').then((m) => m.SystemSettings),
       },

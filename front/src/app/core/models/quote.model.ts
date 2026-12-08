@@ -231,6 +231,12 @@ export interface QuoteOptions {
   vatRates: VatRateOption[];
   /** Overall markup (percent) below which a quote needs approval: "10.00". */
   minMarkupPct: string;
+  /** What a new quote starts with, from System Settings. The markup of a new catalogue line: "20". */
+  defaultMarkupPct: string;
+  /** "Valid until" = quote date + this many days on a new quote or version; 0 leaves it empty. */
+  defaultValidityDays: number;
+  /** The PDF's language until someone picks another. */
+  defaultPdfLanguage: PdfLanguage;
   canViewCost: boolean;
   canApprove: boolean;
   /** Who can be given the project on acceptance; empty unless the user may accept. */
@@ -243,6 +249,9 @@ export const EMPTY_QUOTE_OPTIONS: QuoteOptions = {
   units: [],
   vatRates: [],
   minMarkupPct: '10.00',
+  defaultMarkupPct: '20',
+  defaultValidityDays: 0,
+  defaultPdfLanguage: 'sq',
   canViewCost: false,
   canApprove: false,
 };

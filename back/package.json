@@ -12,7 +12,7 @@
     "tokens": "tsx scripts/show-tokens.ts",
     "setting": "tsx scripts/set-setting.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test services/quotePricing.test.ts services/quotePdf.test.ts services/projectFigures.test.ts services/dashboardFigures.test.ts services/notificationRules.test.ts services/notificationHub.test.ts lib/afterCommit.test.ts controllers/notificationStream.test.ts"
+    "test": "tsx --test services/quotePricing.test.ts services/quotePdf.test.ts services/settingsRules.test.ts services/projectFigures.test.ts services/dashboardFigures.test.ts services/notificationRules.test.ts services/notificationHub.test.ts lib/afterCommit.test.ts controllers/notificationStream.test.ts"
   },
   "keywords": [],
   "author": "",

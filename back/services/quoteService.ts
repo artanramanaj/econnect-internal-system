@@ -19,7 +19,7 @@ import { notify } from "./notificationService.js";
 import { frozenColumns, writeFrozenPdf } from "./quotePdf.js";
 import { getEffectivePermissions, hasPermission } from "./permissionService.js";
 import { createProjectForQuote, type CreatedProject } from "./projectService.js";
-import { getMinMarkupPct } from "./settingsService.js";
+import { getDefaultPdfLanguage, getMinMarkupPct } from "./settingsService.js";
 import {
   needsApproval,
   priceLine,
@@ -654,7 +654,9 @@ async function moveStatus(
   const now = new Date();
   if (input.status === "SENT") {
     // Rendered from the revision as stored, with the quote's own date: what the client gets.
-    const frozen = await writeFrozenPdf(id, current.id, input.language ?? "sq");
+    // No language picked: the default on the System Settings screen.
+    const language = input.language ?? (await getDefaultPdfLanguage());
+    const frozen = await writeFrozenPdf(id, current.id, language);
     written.file = frozen.file;
     await tx.quoteRevision.update({
       where: { id: current.id },

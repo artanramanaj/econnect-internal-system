@@ -129,12 +129,14 @@ export class QuoteService {
 
   /**
    * The quote's PDF in a new tab: the stored copy once the quote was sent,
-   * otherwise a preview in `lang`. Fetched as a blob through HttpClient, so
-   * the auth interceptor can refresh the session — a plain link would show
-   * raw 401 JSON once the access token expires.
+   * otherwise a preview in `lang` — without one, in the default language set
+   * in System Settings, which the server applies. Fetched as a blob through
+   * HttpClient, so the auth interceptor can refresh the session — a plain
+   * link would show raw 401 JSON once the access token expires.
    */
-  openPdf(id: number, lang: PdfLanguage = 'sq', tab: Window | null = this.reserveTab()): Observable<void> {
-    return this.showPdf(`/api/quotes/${id}/pdf`, new HttpParams().set('lang', lang), tab);
+  openPdf(id: number, lang: PdfLanguage | null = null, tab: Window | null = this.reserveTab()): Observable<void> {
+    const params = lang ? new HttpParams().set('lang', lang) : new HttpParams();
+    return this.showPdf(`/api/quotes/${id}/pdf`, params, tab);
   }
 
   /** An earlier version's PDF, exactly as it was sent. */

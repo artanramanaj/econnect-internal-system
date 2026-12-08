@@ -9,14 +9,11 @@ import {
   DEFAULT_VAT_RATES,
 } from "../constants/catalog.constants.js";
 import {
-  COMPANY_PLACEHOLDERS,
-  COMPANY_SETTINGS,
-  DEFAULT_MIN_MARKUP_PCT,
   PARTNER_SEQUENCE,
   PROJECT_SEQUENCE,
   QUOTE_SEQUENCE,
-  SETTING_MIN_MARKUP_PCT,
 } from "../constants/quote.constants.js";
+import { SETTINGS } from "../constants/settings.constants.js";
 
 /**
  * The five job titles the app ships with. The migration also imported whatever
@@ -96,18 +93,15 @@ async function main() {
       create: sequence,
     });
   }
-  await prisma.appSetting.upsert({
-    where: { key: SETTING_MIN_MARKUP_PCT },
-    update: {},
-    create: { key: SETTING_MIN_MARKUP_PCT, value: DEFAULT_MIN_MARKUP_PCT },
-  });
-  // eConnect's details for the quote PDF: placeholders until someone sets the
-  // real ones (npm run setting), which the empty `update` never overwrites.
-  for (const [field, key] of Object.entries(COMPANY_SETTINGS)) {
+  // Every known setting at its default: the approval threshold, eConnect's
+  // details for the quote PDF (placeholders until someone sets the real ones on
+  // the System Settings screen) and what a new quote starts with. The empty
+  // `update` never overwrites a value already set.
+  for (const spec of SETTINGS) {
     await prisma.appSetting.upsert({
-      where: { key },
+      where: { key: spec.key },
       update: {},
-      create: { key, value: COMPANY_PLACEHOLDERS[field as keyof typeof COMPANY_SETTINGS] },
+      create: { key: spec.key, value: spec.defaultValue },
     });
   }
 

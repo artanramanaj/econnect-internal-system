@@ -28,6 +28,8 @@ model User {
   notifications     NotificationRecipient[]
   sentNotifications Notification[]          @relation("NotificationAuthor")
 
+  editedSettings AppSetting[] @relation("SettingEditor")
+
   @@map("users")
 }
 

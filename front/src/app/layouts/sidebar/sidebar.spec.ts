@@ -71,7 +71,6 @@ describe('Sidebar', () => {
       '/bom',
       '/quote-reconciler',
       '/notifications',
-      '/settings',
     ]);
   });
 
@@ -148,7 +147,7 @@ describe('Sidebar', () => {
     expect(hrefs()).toContain('/products');
   });
 
-  describe('quote links', () => {
+  describe('links behind a permission', () => {
     const signIn = async (codes: string[]) => {
       localStorage.clear();
       TestBed.inject(AuthService).me().subscribe();
@@ -188,6 +187,16 @@ describe('Sidebar', () => {
       expect(hrefs()).not.toContain('/quotes/new');
     });
 
+    it('should show System Settings to someone who may edit or only view them', async () => {
+      expect(component.canViewSettings()).toBe(false);
+      expect(hrefs()).not.toContain('/settings');
+
+      await signIn(['admin.settings.view']);
+
+      expect(component.canViewSettings()).toBe(true);
+      expect(hrefs()).toContain('/settings');
+    });
+
     it('should show Projects only to someone who manages projects', async () => {
       expect(hrefs()).not.toContain('/projects');
 
@@ -195,6 +204,22 @@ describe('Sidebar', () => {
 
       expect(component.canViewProjects()).toBe(true);
       expect(hrefs()).toContain('/projects');
+    });
+
+    it('should show Clients to someone who may view or manage clients', async () => {
+      expect(component.canViewPartners()).toBe(false);
+      expect(hrefs()).not.toContain('/partners');
+
+      await signIn(['partner.view']);
+
+      expect(component.canViewPartners()).toBe(true);
+      expect(hrefs()).toContain('/partners');
+    });
+
+    it('should not show Clients for the catalogue permissions alone', async () => {
+      await signIn(['catalog.manage', 'quote.manage']);
+
+      expect(hrefs()).not.toContain('/partners');
     });
   });
 

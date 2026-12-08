@@ -1,6 +1,6 @@
 /**
- * Quoting constants: document numbering and the settings key for the approval
- * threshold.
+ * Quoting constants: document numbering and the app_settings keys quoting
+ * reads (their limits and defaults: constants/settings.constants.ts).
  */
 
 /** document_sequences.doc_type values and their prefixes. */
@@ -23,10 +23,37 @@ export const SETTING_MIN_MARKUP_PCT = "quote.min_markup_pct";
 export const DEFAULT_MIN_MARKUP_PCT = "10";
 
 /**
+ * app_settings keys for what a new quote starts with. Every default below is
+ * what EMS did before these were settings, so nothing changes until an admin
+ * edits one on the System Settings screen.
+ */
+export const QUOTE_DEFAULT_SETTINGS = {
+  /** The markup a catalogue line gets when it is added to a quote. */
+  markupPct: "quote.default_markup_pct",
+  /** "Valid until" = quote date + this many days; 0 leaves it empty. */
+  validityDays: "quote.default_validity_days",
+  /** The PDF's language when nobody picks one (preview, Sent, the list). */
+  pdfLanguage: "quote.pdf_language",
+} as const;
+
+export const DEFAULT_QUOTE_MARKUP_PCT = "20";
+export const DEFAULT_VALIDITY_DAYS = "0";
+export const DEFAULT_PDF_LANGUAGE = "sq";
+
+/**
+ * app_settings keys for the standard terms printed on every quote PDF, one per
+ * language: the PDF prints the one in its own language. Empty: not printed.
+ */
+export const TERMS_SETTINGS = {
+  sq: "quote.terms_sq",
+  en: "quote.terms_en",
+} as const;
+
+/**
  * app_settings keys for eConnect's own details, printed in the quote PDF's
  * header and footer. Seeded with placeholders (the legal name only) and filled
- * in with `npm run setting -- <key> "<value>"`; a key left empty is simply not
- * printed.
+ * in on the System Settings screen (or `npm run setting -- <key> "<value>"`);
+ * a key left empty is simply not printed.
  */
 export const COMPANY_SETTINGS = {
   legalName: "company.legalName",
@@ -39,6 +66,8 @@ export const COMPANY_SETTINGS = {
   website: "company.website",
   bankName: "company.bankName",
   iban: "company.iban",
+  /** For clients paying from abroad; printed after the IBAN. */
+  swift: "company.swift",
 } as const;
 
 export type CompanyDetails = Record<keyof typeof COMPANY_SETTINGS, string>;
@@ -55,6 +84,7 @@ export const COMPANY_PLACEHOLDERS: CompanyDetails = {
   website: "",
   bankName: "",
   iban: "",
+  swift: "",
 };
 
 /** A quote longer than this is refused; the editor is not built for more. */

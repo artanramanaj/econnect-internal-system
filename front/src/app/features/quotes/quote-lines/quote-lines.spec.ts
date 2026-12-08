@@ -73,7 +73,7 @@ describe('QuoteLines', () => {
 
     fb = TestBed.inject(FormBuilder);
     lines = fb.nonNullable.array<LineGroup>([
-      lineFromHit(fb, CAMERA, 'CCTV', { code: 'STANDARD', rate: '18.00' }),
+      lineFromHit(fb, CAMERA, 'CCTV', { code: 'STANDARD', rate: '18.00' }, '20'),
       lineFromSaved(fb, SAVED),
     ]);
 

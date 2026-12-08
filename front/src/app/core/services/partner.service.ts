@@ -4,18 +4,25 @@ import { Observable, map } from 'rxjs';
 import {
   CreatePartnerRequest,
   Partner,
+  PartnerDetailResponse,
+  PartnerListResponse,
+  PartnerQuery,
   PartnerResponse,
   PartnersResponse,
   Site,
+  UpdatePartnerRequest,
 } from '../models/partner.model';
 
 /** How many clients one dropdown load shows; the search narrows beyond that. */
 export const PARTNER_PICK_SIZE = 100;
 
+/** Rows per page on the Clients screen. */
+export const PARTNER_PAGE_SIZE = 10;
+
 /**
- * Partners, as far as the quote screens need them: the client dropdown, a
- * quick-create and a client's sites. Stateless — each screen holds what it
- * loaded, since a dropdown's search results are not shared state.
+ * Partners: the quote screens' client dropdown, quick-create and sites, and
+ * the Clients screen's list, edit, deactivate and delete. Stateless — each
+ * screen holds what it loaded.
  */
 @Injectable({ providedIn: 'root' })
 export class PartnerService {
@@ -32,6 +39,29 @@ export class PartnerService {
 
   create(data: CreatePartnerRequest): Observable<PartnerResponse> {
     return this.http.post<PartnerResponse>('/api/partners', data);
+  }
+
+  /** One page of the Clients screen, any status. */
+  list(query: PartnerQuery): Observable<PartnerListResponse> {
+    let params = new HttpParams()
+      .set('page', String(query.page ?? 1))
+      .set('pageSize', String(query.pageSize ?? PARTNER_PAGE_SIZE))
+      .set('status', query.status ?? 'active');
+    if (query.q) params = params.set('q', query.q);
+    return this.http.get<PartnerListResponse>('/api/partners', { params });
+  }
+
+  /** The screen's create: the server answers with the full row. */
+  add(data: CreatePartnerRequest): Observable<PartnerDetailResponse> {
+    return this.http.post<PartnerDetailResponse>('/api/partners', data);
+  }
+
+  update(id: number, data: UpdatePartnerRequest): Observable<PartnerDetailResponse> {
+    return this.http.patch<PartnerDetailResponse>(`/api/partners/${id}`, data);
+  }
+
+  remove(id: number): Observable<{ message: string; id: number }> {
+    return this.http.delete<{ message: string; id: number }>(`/api/partners/${id}`);
   }
 
   sites(partnerId: number): Observable<Site[]> {

@@ -161,7 +161,14 @@
     "invalidId": "Invalid client id.",
     "invalidFilters": "Invalid search filters or page.",
     "notFound": "Client not found.",
-    "added": "\"{{name}}\" added."
+    "added": "\"{{name}}\" added.",
+    "updated": "\"{{name}}\" saved.",
+    "deactivated": "\"{{name}}\" deactivated. It no longer appears on new quotes.",
+    "restored": "\"{{name}}\" is active again.",
+    "deleted": "\"{{name}}\" deleted.",
+    "stale": "Someone else saved this client in the meantime. Reload it and apply your changes again.",
+    "stillUsed_one": "\"{{name}}\" is on {{count}} quote, so it cannot be deleted. Deactivate it instead.",
+    "stillUsed_other": "\"{{name}}\" is on {{count}} quotes, so it cannot be deleted. Deactivate it instead."
   },
   "notifications": {
     "invalidId": "Invalid notification id.",
@@ -232,7 +239,9 @@
     "contractDeadlineRequired": "Enter the contract deadline.",
     "notificationTitleRequired": "Title must be at least 2 characters",
     "notificationBodyRequired": "Message must be at least 2 characters",
-    "recipientsRequired": "Choose at least one person"
+    "recipientsRequired": "Choose at least one person",
+    "settingPercent": "Enter a number from {{min}} to {{max}}, with at most 2 decimals",
+    "settingWholeNumber": "Enter a whole number from {{min}} to {{max}}"
   },
   "pdf": {
     "title": "Quote",
@@ -272,11 +281,16 @@
     "page": "Page {{page}} of {{pages}}",
     "preview": "PREVIEW",
     "previewNote": "Preview: not yet sent to the client",
+    "swift": "SWIFT/BIC",
+    "terms": "Terms and conditions",
     "units": {
       "pcs": "pcs",
       "m": "m",
       "box": "box",
       "hr": "h"
     }
+  },
+  "settings": {
+    "saved": "Settings saved."
   }
 }

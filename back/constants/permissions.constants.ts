@@ -18,8 +18,11 @@ export const PERMISSIONS: ReadonlyArray<{
   { code: "quote.accept", module: "quoting", description: "Accept quote & assign project manager" },
   { code: "quote.approve", module: "quoting", description: "Approve quotes below the minimum markup" },
   // catalog
-  { code: "catalog.manage", module: "catalog", description: "Manage products, services & clients" },
-  { code: "catalog.view", module: "catalog", description: "View products, services & clients" },
+  { code: "catalog.manage", module: "catalog", description: "Manage products & services" },
+  { code: "catalog.view", module: "catalog", description: "View products & services" },
+  // clients (the partners table)
+  { code: "partner.manage", module: "partners", description: "Create, edit & delete clients" },
+  { code: "partner.view", module: "partners", description: "View clients" },
   // reports
   { code: "report.sales", module: "reports", description: "Sales reports & statistics" },
   { code: "report.project", module: "reports", description: "Project reports" },
@@ -51,6 +54,7 @@ export const ROLE_PERMISSIONS: Record<RoleCode, ReadonlyArray<[string, Scope]>> 
     ["quote.accept", "ALL"],
     ["quote.approve", "ALL"],
     ["catalog.manage", "ALL"],
+    ["partner.manage", "ALL"],
     ["report.sales", "ALL"],
     ["report.project", "ALL"],
     ["project.manage", "ALL"],
@@ -68,6 +72,7 @@ export const ROLE_PERMISSIONS: Record<RoleCode, ReadonlyArray<[string, Scope]>> 
     ["quote.accept", "ALL"],
     ["quote.approve", "ALL"],
     ["catalog.manage", "ALL"],
+    ["partner.manage", "ALL"],
     ["report.sales", "ALL"],
     ["report.project", "ALL"],
     ["project.manage", "ALL"],
@@ -83,6 +88,7 @@ export const ROLE_PERMISSIONS: Record<RoleCode, ReadonlyArray<[string, Scope]>> 
     ["quote.manage", "ALL"],
     ["quote.view_cost", "ALL"],
     ["catalog.view", "ALL"],
+    ["partner.manage", "ALL"],
     ["report.sales", "ALL"],
     ["report.project", "ALL"],
     ["project.manage", "OWN"],
@@ -95,6 +101,7 @@ export const ROLE_PERMISSIONS: Record<RoleCode, ReadonlyArray<[string, Scope]>> 
     ["quote.manage", "ALL"],
     ["quote.view_cost", "ALL"],
     ["catalog.manage", "ALL"],
+    ["partner.view", "ALL"],
     ["report.sales", "OWN"],
   ],
   [ROLE_CODES.TEAM_LEADER]: [
@@ -139,6 +146,12 @@ export const MATRIX_ROWS: ReadonlyArray<{
     area: "matrix.areas.catalog",
     full: "catalog.manage",
     narrow: { code: "catalog.view", text: "matrix.cells.view" },
+  },
+  {
+    label: "matrix.rows.partnerManage",
+    area: "matrix.areas.catalog",
+    full: "partner.manage",
+    narrow: { code: "partner.view", text: "matrix.cells.view" },
   },
   { label: "matrix.rows.reportSales", area: "matrix.areas.reports", full: "report.sales" },
   { label: "matrix.rows.quoteAccept", area: "matrix.areas.quotesToProjects", full: "quote.accept" },

@@ -13,7 +13,7 @@ import type { Language } from "../i18n/languages.js";
 import { personName, personSelect } from "../utils/person.js";
 import { discardQuotePdf, quotePdfFileName, quotePdfPath } from "../utils/quotePdfStorage.js";
 import { totalise } from "./quotePricing.js";
-import { getCompanyDetails } from "./settingsService.js";
+import { getPdfSettings } from "./settingsService.js";
 
 /*
  * The quote PDF: what the client receives. Built from the stored revision —
@@ -265,14 +265,16 @@ function joined(parts: (string | null | undefined)[], separator = " · "): strin
 
 /**
  * The document definition for one quote revision. Pure: the same data,
- * company and language give the same definition. `preview` marks a PDF of a
- * quote that has not been sent, so a draft can never pass for the offer.
+ * company, language and options give the same definition. `preview` marks a
+ * PDF of a quote that has not been sent, so a draft can never pass for the
+ * offer. `terms` is the standard terms text in this language, from the System
+ * Settings screen; empty or absent, no terms section is printed.
  */
 export function buildQuoteDocument(
   data: QuotePdfData,
   company: CompanyBlock,
   lang: Language,
-  options: { preview: boolean },
+  options: { preview: boolean; terms?: string },
 ): TDocumentDefinitions {
   const t = i18next.getFixedT(lang);
   const f = formatters(lang);
@@ -503,8 +505,11 @@ export function buildQuoteDocument(
   const bank = joined([
     company.bankName && `${t("pdf.bank")}: ${company.bankName}`,
     company.iban && `${t("pdf.iban")}: ${company.iban}`,
+    company.swift && `${t("pdf.swift")}: ${company.swift}`,
   ]);
   if (bank) terms.push(section(t("pdf.payment"), bank));
+  // eConnect's standard terms, the same on every quote, after its own terms.
+  if (options.terms?.trim()) terms.push(section(t("pdf.terms"), options.terms.trim()));
 
   // ----- signatures -----
   const signature = (label: string, name: string): Column => ({
@@ -593,8 +598,9 @@ export async function writeFrozenPdf(
     throw new Error(`quote ${quoteId} has no revision ${revisionId}`);
   }
 
+  const { company, terms } = await getPdfSettings(lang);
   const bytes = await renderPdf(
-    buildQuoteDocument(loaded.data, await getCompanyDetails(), lang, { preview: false }),
+    buildQuoteDocument(loaded.data, company, lang, { preview: false, terms }),
   );
   const file = quotePdfFileName(loaded.data.quoteNumber, loaded.data.version);
   // "wx": never overwrite — a stored PDF is the record of what was sent.

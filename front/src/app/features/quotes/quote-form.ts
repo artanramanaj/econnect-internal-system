@@ -102,22 +102,22 @@ export function lineFromSaved(fb: FormBuilder, line: QuoteLine): LineGroup {
   });
 }
 
-/** How much a fresh catalogue line is marked up until someone says otherwise. */
-export const DEFAULT_MARKUP = '20';
-
 /**
  * A new line from a catalogue match: code, description, unit, cost and VAT are
  * copied now and from then on belong to the line, not the catalogue.
+ * `markupPct` is how much it is marked up until someone says otherwise: the
+ * default set in System Settings (`QuoteOptions.defaultMarkupPct`).
  */
 export function lineFromHit(
   fb: FormBuilder,
   hit: CatalogueHit,
   section: string,
   fallbackVat: { code: string; rate: string } | null,
+  markupPct: string,
 ): LineGroup {
   const cost = new Decimal(hit.costPrice ?? '0');
   const hasCost = !cost.isZero();
-  const price = hasCost ? unitAmount(cost.times(new Decimal(DEFAULT_MARKUP).div(100).plus(1))) : cost;
+  const price = hasCost ? unitAmount(cost.times(new Decimal(markupPct).div(100).plus(1))) : cost;
 
   // An item whose VAT code has no rate in force falls back to the default
   // rate rather than being unaddable; the user can still change it.
@@ -132,7 +132,7 @@ export function lineFromHit(
     unitCode: hit.baseUnitCode,
     quantity: '1',
     unitCost: tidy(cost, 2, 4),
-    markupPct: hasCost ? DEFAULT_MARKUP : '',
+    markupPct: hasCost ? markupPct : '',
     unitPrice: hasCost ? tidy(price, 2, 4) : '',
     basis: hasCost ? 'MARKUP' : 'PRICE',
     vatCode: vat?.code ?? '',

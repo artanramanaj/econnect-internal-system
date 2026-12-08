@@ -21,7 +21,12 @@ import {
 import { totalise } from "../services/quotePricing.js";
 import { listProjectManagers } from "../services/projectService.js";
 import { quoteActions } from "../services/quoteStatus.js";
-import { getCompanyDetails, getMinMarkupPct } from "../services/settingsService.js";
+import {
+  getDefaultPdfLanguage,
+  getMinMarkupPct,
+  getPdfSettings,
+  getQuoteDefaults,
+} from "../services/settingsService.js";
 import {
   buildQuoteDocument,
   freezeSentRevision,
@@ -461,12 +466,13 @@ export async function getQuotes(req: Request, res: Response) {
 
 /**
  * Everything the list filters and the editor offer: the people who have
- * written quotes, the units, the VAT rates in force today, and the approval
- * threshold the editor warns against. What may be done with one quote comes
- * with that quote (`actions`), not from here.
+ * written quotes, the units, the VAT rates in force today, the approval
+ * threshold the editor warns against, and what a new quote starts with (the
+ * System Settings screen). What may be done with one quote comes with that
+ * quote (`actions`), not from here.
  */
 export async function getQuoteOptions(req: Request, res: Response) {
-  const [authors, units, vatRates, threshold, viewer, managers] = await Promise.all([
+  const [authors, units, vatRates, threshold, defaults, viewer, managers] = await Promise.all([
     prisma.user.findMany({
       where: { quotes: { some: {} } },
       select: userSelect,
@@ -479,6 +485,7 @@ export async function getQuoteOptions(req: Request, res: Response) {
       orderBy: [{ rate: "desc" }, { code: "asc" }],
     }),
     getMinMarkupPct(),
+    getQuoteDefaults(),
     viewerOf(actorId(req)),
     listProjectManagers(),
   ]);
@@ -492,6 +499,9 @@ export async function getQuoteOptions(req: Request, res: Response) {
       rate: rate.rate.toFixed(2),
     })),
     minMarkupPct: threshold.toFixed(2),
+    defaultMarkupPct: defaults.markupPct,
+    defaultValidityDays: defaults.validityDays,
+    defaultPdfLanguage: defaults.pdfLanguage,
     canViewCost: viewer.mayViewCost,
     canApprove: viewer.mayApprove,
     // Who can be given the project when a quote is accepted; only those who
@@ -649,9 +659,9 @@ export async function postReject(req: Request, res: Response) {
 
 /* ---------- the quote PDF ---------- */
 
-/** "?lang=en" picks English; anything else, Albanian. */
-function pdfLanguage(req: Request): Language {
-  return isLanguage(req.query.lang) ? req.query.lang : "sq";
+/** "?lang=sq|en" picks the language; without it, the default on the System Settings screen. */
+async function pdfLanguage(req: Request): Promise<Language> {
+  return isLanguage(req.query.lang) ? req.query.lang : getDefaultPdfLanguage();
 }
 
 /**
@@ -705,7 +715,7 @@ async function sendQuotePdf(
   }
   const { data, revision } = loaded;
   const fileName = `${data.quoteNumber} v${data.version}.pdf`;
-  const lang = pdfLanguage(req);
+  const lang = await pdfLanguage(req);
 
   const stored =
     revision.pdfFile ??
@@ -718,9 +728,8 @@ async function sendQuotePdf(
     throw new customError("quotes.pdfMissing", StatusCodes.NOT_FOUND);
   }
 
-  const bytes = await renderPdf(
-    buildQuoteDocument(data, await getCompanyDetails(), lang, { preview: true }),
-  );
+  const { company, terms } = await getPdfSettings(lang);
+  const bytes = await renderPdf(buildQuoteDocument(data, company, lang, { preview: true, terms }));
   res
     .status(StatusCodes.OK)
     .set({

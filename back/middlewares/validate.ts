@@ -33,7 +33,9 @@ export function toFieldIssue(issue: z.core.$ZodIssue): FieldIssue {
   const field = issue.path.join(".");
 
   if (isMessageKey(issue.message)) {
-    return { field, key: issue.message };
+    // A custom issue can carry its key's {{placeholders}} (settings.schema.ts).
+    const params = issue.code === "custom" ? (issue.params as MessageParams | undefined) : undefined;
+    return params ? { field, key: issue.message, params } : { field, key: issue.message };
   }
 
   const { key, params } = genericIssue(issue);

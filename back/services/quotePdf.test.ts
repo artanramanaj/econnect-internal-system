@@ -145,7 +145,29 @@ describe("the quote PDF", () => {
     const text = printed(buildQuoteDocument(sample(), COMPANY_PLACEHOLDERS, "en", { preview: false }));
     assert.match(text, /eConnect Sh\.p\.k\./);
     assert.doesNotMatch(text, /IBAN/);
+    assert.doesNotMatch(text, /SWIFT/);
     assert.doesNotMatch(text, /Fiscal no\. \|/);
+  });
+
+  it("prints the SWIFT code after the IBAN", () => {
+    const withSwift = { ...company, swift: "RBKOXKPR" };
+    const text = printed(buildQuoteDocument(sample(), withSwift, "en", { preview: false }));
+    assert.match(text, /IBAN: XK05 1212 0123 4567 8906 · SWIFT\/BIC: RBKOXKPR/);
+  });
+
+  it("prints the standard terms it is given, and no section without them", () => {
+    const terms = "Delivery within 30 days.\nWarranty: 24 months.";
+    const withTerms = printed(buildQuoteDocument(sample(), company, "en", { preview: false, terms }));
+    assert.match(withTerms, /Terms and conditions/);
+    assert.match(withTerms, /Delivery within 30 days\.\nWarranty: 24 months\./);
+
+    const sq = printed(buildQuoteDocument(sample(), company, "sq", { preview: false, terms: "Garancia 24 muaj." }));
+    assert.match(sq, /Kushtet e përgjithshme/);
+
+    for (const none of [undefined, "", "  \n "]) {
+      const text = printed(buildQuoteDocument(sample(), company, "en", { preview: false, terms: none }));
+      assert.doesNotMatch(text, /Terms and conditions/);
+    }
   });
 
   it("renders a PDF whose hash identifies its bytes", async () => {

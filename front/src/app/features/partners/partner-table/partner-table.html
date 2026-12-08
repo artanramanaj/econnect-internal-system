@@ -1,0 +1,147 @@
+<section
+  aria-labelledby="partners-heading"
+  class="min-w-0 bg-white border border-card-border rounded-[14px]"
+>
+  <div
+    class="flex flex-wrap justify-between items-center gap-2.5 px-5 py-4 border-b border-card-border"
+  >
+    <h6 id="partners-heading" class="m-0">
+      {{ 'partners.table.heading' | translate }}
+      <span class="text-muted">· {{ meta().total }}</span>
+    </h6>
+  </div>
+
+  <div class="flex flex-wrap gap-2 px-5 py-3 border-b border-card-border">
+    <input
+      type="search"
+      [attr.aria-label]="'partners.table.search' | translate"
+      [placeholder]="'partners.table.searchPlaceholder' | translate"
+      (input)="onSearch($event)"
+      class="h-10 w-72 max-w-full px-3 rounded-[9px] border border-input-border bg-white placeholder:text-muted focus:outline-none focus:border-primary"
+    />
+
+    <select
+      [attr.aria-label]="'partners.table.filterByStatus' | translate"
+      (change)="onStatus($event)"
+      class="h-10 px-2 rounded-[9px] border border-input-border bg-white focus:outline-none focus:border-primary"
+    >
+      @for (status of statuses; track status) {
+        <option [value]="status">{{ ('partners.status.' + status) | translate }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="overflow-x-auto scrollbar-primary">
+    <table class="w-full min-w-225 border-collapse">
+      <thead>
+        <tr class="text-left text-muted">
+          <th class="py-2.5 pl-5 pr-2 border-b border-card-border">
+            {{ 'partners.table.number' | translate }}
+          </th>
+          <th class="py-2.5 px-2 border-b border-card-border">
+            {{ 'partners.table.name' | translate }}
+          </th>
+          <th class="py-2.5 px-2 border-b border-card-border">
+            {{ 'partners.fields.fiscalNumber' | translate }}
+          </th>
+          <th class="py-2.5 px-2 border-b border-card-border">
+            {{ 'partners.fields.city' | translate }}
+          </th>
+          <th class="py-2.5 px-2 border-b border-card-border">
+            {{ 'partners.table.contact' | translate }}
+          </th>
+          <th class="py-2.5 px-2 border-b border-card-border text-right">
+            {{ 'partners.table.quotes' | translate }}
+          </th>
+          <th class="py-2.5 px-2 border-b border-card-border">
+            {{ 'partners.table.status' | translate }}
+          </th>
+          <th class="py-2.5 pr-5 pl-2 border-b border-card-border text-right">
+            <span class="sr-only">{{ 'partners.table.actions' | translate }}</span>
+          </th>
+        </tr>
+      </thead>
+
+      <tbody>
+        @for (partner of partners(); track partner.id) {
+          <tr [class.opacity-55]="!partner.isActive">
+            <td class="py-2.5 pl-5 pr-2 border-b border-row-border font-semibold whitespace-nowrap">
+              {{ partner.partnerNumber }}
+            </td>
+
+            <td class="py-2.5 px-2 border-b border-row-border">
+              <span class="flex flex-col">
+                <span>{{ partner.legalName }}</span>
+                @if (partner.tradeName) {
+                  <small class="text-muted">{{ partner.tradeName }}</small>
+                }
+              </span>
+            </td>
+
+            <td class="py-2.5 px-2 border-b border-row-border whitespace-nowrap">
+              {{ partner.fiscalNumber ?? '—' }}
+            </td>
+
+            <td class="py-2.5 px-2 border-b border-row-border text-muted-strong">
+              {{ partner.city ?? '—' }}
+            </td>
+
+            <td class="py-2.5 px-2 border-b border-row-border">
+              <span class="flex flex-col">
+                <span>{{ partner.phone ?? '—' }}</span>
+                @if (partner.email) {
+                  <small class="text-muted break-all">{{ partner.email }}</small>
+                }
+              </span>
+            </td>
+
+            <td class="py-2.5 px-2 border-b border-row-border text-right numeric">
+              {{ partner.quoteCount }}
+            </td>
+
+            <td class="py-2.5 px-2 border-b border-row-border whitespace-nowrap">
+              <span
+                class="inline-flex items-center h-6 px-2.5 rounded-full font-semibold"
+                [class]="partner.isActive ? 'bg-pill-bg text-pill-fg' : 'bg-gray text-muted-strong'"
+              >
+                <small>
+                  {{ (partner.isActive ? 'partners.status.active' : 'partners.status.inactive') | translate }}
+                </small>
+              </span>
+            </td>
+
+            <td class="py-2.5 pr-5 pl-2 border-b border-row-border text-right">
+              <button
+                type="button"
+                (click)="open.emit(partner)"
+                class="h-8 px-3 rounded-lg border border-input-border bg-white text-muted-strong cursor-pointer hover:border-primary hover:text-dark-blue"
+              >
+                <small>{{ (canManage() ? 'partners.table.edit' : 'partners.table.view') | translate }}</small>
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="8" class="px-5 py-8 text-center text-muted">
+              {{ (loading() ? 'partners.table.loading' : 'partners.table.empty') | translate }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- The wrapper carries the border and padding, so it must go too when
+       there is only one page; the pager hides itself as well. -->
+  @if (meta().totalPages > 1) {
+    <div class="flex justify-end px-5 py-3 border-t border-card-border">
+      <app-pagination
+        [label]="'partners.table.pagesLabel' | translate"
+        [page]="meta().page"
+        [pageSize]="meta().pageSize"
+        [total]="meta().total"
+        (pageChange)="pageChange.emit($event)"
+      />
+    </div>
+  }
+</section>

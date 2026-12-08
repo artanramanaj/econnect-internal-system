@@ -28,6 +28,7 @@
     "newQuote": "New quote",
     "projects": "Projects",
     "products": "Products",
+    "clients": "Clients",
     "teamAllocations": "Team Allocations",
     "dailyCostEngine": "Daily Cost Engine",
     "bom": "Bill of Materials (BoM)",
@@ -374,6 +375,64 @@
       "deleteYes": "Yes, delete",
       "readOnly": "You can view the catalogue but not change it."
     }
+  },
+  "partners": {
+    "breadcrumbRoot": "Catalogue",
+    "breadcrumb": "Clients",
+    "title": "Clients",
+    "new": "+ New client",
+    "table": {
+      "heading": "Clients",
+      "search": "Search clients",
+      "searchPlaceholder": "Name, number, city or fiscal no.",
+      "filterByStatus": "Filter by status",
+      "number": "No.",
+      "name": "Name",
+      "contact": "Contact",
+      "quotes": "Quotes",
+      "status": "Status",
+      "actions": "Actions",
+      "edit": "Edit",
+      "view": "View",
+      "loading": "Loading…",
+      "empty": "No clients match these filters.",
+      "pagesLabel": "Client pages"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "all": "All"
+    },
+    "fields": {
+      "legalName": "Legal name",
+      "legalNameRequired": "Name must be at least 2 characters",
+      "tradeName": "Trade name",
+      "businessNumber": "Business no.",
+      "fiscalNumber": "Fiscal no.",
+      "vatNumber": "VAT no.",
+      "billingAddress": "Billing address",
+      "city": "City",
+      "email": "Email",
+      "emailInvalid": "Enter a valid email",
+      "phone": "Phone",
+      "paymentTerms": "Payment terms",
+      "paymentTermsPlaceholder": "e.g. 30 days net"
+    },
+    "drawer": {
+      "newHeading": "New client",
+      "usage": "Quotes: {{quotes}} · Projects: {{projects}}",
+      "readOnly": "You can view this client but not change it.",
+      "inactiveNote": "Inactive: this client cannot be chosen on new quotes. Its existing quotes are not affected.",
+      "create": "Add client",
+      "submit": "Save changes",
+      "deactivateHint": "Deactivating hides the client from new quotes and keeps its history. You can restore it at any time.",
+      "deactivate": "Deactivate",
+      "restore": "Restore",
+      "delete": "Delete client",
+      "deleteBlocked": "This client is on quotes or projects, so it cannot be deleted. Deactivate it instead."
+    },
+    "deleteHeading": "Delete client",
+    "confirmDelete": "Delete \"{{name}}\"? This cannot be undone."
   },
   "quotes": {
     "breadcrumbRoot": "Quotes",
@@ -793,6 +852,56 @@
       "pagesLabel": "Sent notification pages"
     }
   },
+  "settings": {
+    "subtitle": "eConnect's details on the quote PDF, the approval threshold and what a new quote starts with.",
+    "viewOnly": "You can view these settings. Only a Super admin can change them.",
+    "lastChanged": "Last changed by {{name}} on {{date}}",
+    "save": "Save changes",
+    "discard": "Discard changes",
+    "unsaved": "Unsaved changes: {{count}}",
+    "company": {
+      "heading": "Company details",
+      "description": "Printed in the header and footer of every quote PDF. A field left empty is not printed.",
+      "legalName": "Legal name",
+      "address": "Address",
+      "city": "City",
+      "fiscalNumber": "Fiscal number",
+      "vatNumber": "VAT number",
+      "phone": "Phone",
+      "email": "Email",
+      "website": "Website",
+      "bankName": "Bank",
+      "iban": "IBAN",
+      "swift": "SWIFT/BIC",
+      "swiftHint": "For clients paying from abroad. Printed after the IBAN."
+    },
+    "approval": {
+      "heading": "Approval",
+      "description": "When a quote needs an admin's approval before it can be sent.",
+      "minMarkupPct": "Minimum markup",
+      "minMarkupHint": "A quote saved with an overall markup below this waits for an admin's approval. An admin's own save is only warned about."
+    },
+    "quoteDefaults": {
+      "heading": "Quote defaults",
+      "description": "What a new quote starts with. Changing them never alters a quote already saved.",
+      "markupPct": "Markup on a new catalogue line",
+      "markupHint": "The price follows from the item's cost. It can still be changed on the line.",
+      "validityDays": "Valid for",
+      "days": "days",
+      "validityHint": "Fills in “Valid until” from the quote date on a new quote or version. 0 leaves it empty.",
+      "pdfLanguage": "PDF language",
+      "pdfLanguageHint": "The language a quote's PDF is offered in until someone picks another.",
+      "termsSq": "Standard terms (Albanian)",
+      "termsEn": "Standard terms (English)",
+      "termsHint": "Printed on every quote PDF in its language, after the payment details. Left empty, nothing is printed. A quote already sent keeps the PDF it was sent with."
+    },
+    "errors": {
+      "required": "This field is required",
+      "tooLong": "At most {{max}} characters",
+      "percent": "A number from {{min}} to {{max}}, with at most 2 decimals",
+      "wholeNumber": "A whole number from {{min}} to {{max}}"
+    }
+  },
   "matrix": {
     "areas": {
       "quotes": "Quotes",
@@ -807,7 +916,8 @@
       "quoteManage": "Create, edit & copy quotes",
       "quoteViewCost": "See cost price & margin",
       "quoteApprove": "Approve quotes below the minimum markup",
-      "catalogManage": "Products, services & clients",
+      "catalogManage": "Products & services",
+      "partnerManage": "Clients",
       "reportSales": "Sales reports & statistics",
       "quoteAccept": "Accept quote & assign PM",
       "projectManage": "Project dashboard, team & planning",

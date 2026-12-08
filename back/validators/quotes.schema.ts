@@ -123,7 +123,7 @@ export const changeStatusSchema = z
     version: z.number().int().positive(),
     note: optionalText(1000),
     clientOrderRef: optionalText(80),
-    // SENT only: the language of the PDF frozen for the client (Albanian by default).
+    // SENT only: the language of the PDF frozen for the client (default: System Settings).
     language: z.enum(SUPPORTED_LANGUAGES).optional(),
     // ACCEPTED only: who runs the project the acceptance creates, and by when
     // the contract must be delivered.

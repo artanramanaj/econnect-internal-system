@@ -53,6 +53,13 @@ export class Sidebar {
       this.authService.hasPermission('catalog.manage'),
   );
 
+  /** The clients route is guarded by these two codes. */
+  readonly canViewPartners = computed(
+    () =>
+      this.authService.hasPermission('partner.view') ||
+      this.authService.hasPermission('partner.manage'),
+  );
+
   /** The quotes routes are guarded by these three codes. */
   readonly canViewQuotes = computed(
     () =>
@@ -66,6 +73,13 @@ export class Sidebar {
 
   /** The projects routes are guarded by this code. */
   readonly canViewProjects = computed(() => this.authService.hasPermission('project.manage'));
+
+  /** System settings: a super admin edits them, an admin only looks. */
+  readonly canViewSettings = computed(
+    () =>
+      this.authService.hasPermission('admin.settings') ||
+      this.authService.hasPermission('admin.settings.view'),
+  );
 
   logout() {
     this.authService.logout().subscribe({

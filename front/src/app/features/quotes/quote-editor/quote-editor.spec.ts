@@ -22,6 +22,10 @@ const OPTIONS: QuoteOptions = {
     { code: 'REDUCED', name: 'Reduced rate', rate: '8.00' },
   ],
   minMarkupPct: '10.00',
+  // System Settings as shipped: 20% on a catalogue line, no validity, Albanian.
+  defaultMarkupPct: '20',
+  defaultValidityDays: 0,
+  defaultPdfLanguage: 'sq',
   canViewCost: true,
   canApprove: true,
   // Who can be given a project; user 5 wrote the quote below.
@@ -276,6 +280,33 @@ describe('QuoteEditor', () => {
       // Today itself is fine.
       component.form.controls.validUntil.setValue(dayFromNow(0));
       expect(component.form.controls.validUntil.valid).toBe(true);
+    });
+
+    it('should leave valid-until empty when no default validity is set', async () => {
+      const component = await openNew();
+      expect(component.form.controls.validUntil.value).toBe('');
+    });
+
+    it('should fill in valid-until from the default validity, following the quote date until it is changed', async () => {
+      const component = await openNew({ ...OPTIONS, defaultValidityDays: 30 });
+      expect(component.form.controls.validUntil.value).toBe(dayFromNow(30));
+
+      // Dated later: the filled-in day moves with it.
+      component.form.controls.quoteDate.setValue(dayFromNow(5));
+      expect(component.form.controls.validUntil.value).toBe(dayFromNow(35));
+
+      // A day someone picked stays put.
+      component.form.controls.validUntil.setValue(dayFromNow(60));
+      component.form.controls.quoteDate.setValue(dayFromNow(2));
+      expect(component.form.controls.validUntil.value).toBe(dayFromNow(60));
+    });
+
+    it('should mark up a catalogue line by the default markup from System Settings', async () => {
+      const component = await openNew({ ...OPTIONS, defaultMarkupPct: '35' });
+
+      component.addFromCatalogue({ hit: CAMERA, section: 'CCTV' });
+
+      expect(component.lines.at(0).controls.markupPct.value).toBe('35');
     });
 
     it('should date it today, and take an earlier or a later day as well', async () => {
@@ -650,6 +681,23 @@ describe('QuoteEditor', () => {
       httpMock.expectNone('/api/quotes/7');
     });
 
+    it('should give a new version the default validity again, from its new date', async () => {
+      const component = await openSaved(sent(), { ...OPTIONS, defaultValidityDays: 14 });
+      expect(component.form.controls.validUntil.value).toBe('2026-12-31');
+
+      button('New version')!.click();
+      await stable();
+
+      expect(component.form.controls.quoteDate.value).toBe(dayFromNow(0));
+      expect(component.form.controls.validUntil.value).toBe(dayFromNow(14));
+
+      // Dropping the draft brings the sent version's own date back.
+      button('Discard')!.click();
+      flushAround(7);
+      await stable();
+      expect(component.form.controls.validUntil.value).toBe('2026-12-31');
+    });
+
     it('should draft a new version of a sent quote and save it as the next version', async () => {
       const component = await openSaved(sent());
       expect(component.form.controls.quoteDate.value).toBe('2026-11-25');
@@ -659,6 +707,8 @@ describe('QuoteEditor', () => {
 
       // A new offer: dated today unless another day is picked.
       expect(component.form.controls.quoteDate.value).toBe(dayFromNow(0));
+      // No default validity: the old date stays until someone changes it.
+      expect(component.form.controls.validUntil.value).toBe('2026-12-31');
       component.form.controls.validUntil.setValue(dayFromNow(30));
 
       expect(component.editable()).toBe(true);
@@ -926,6 +976,14 @@ describe('QuoteEditor', () => {
     const pdfBlob = () => new Blob(['%PDF-1.7'], { type: 'application/pdf' });
     const pdfButton = () =>
       Array.from(el().querySelectorAll('header button')).find((b) => b.textContent?.trim() === 'PDF') as HTMLButtonElement;
+
+    it('should preview in the default language from System Settings until another is picked', async () => {
+      await openSaved(quote(), { ...OPTIONS, defaultPdfLanguage: 'en' });
+
+      expect((el().querySelector('#quote-pdf-language') as HTMLSelectElement).value).toBe('en');
+      pdfButton().click();
+      httpMock.expectOne((r) => r.url === '/api/quotes/7/pdf' && r.params.get('lang') === 'en').flush(pdfBlob());
+    });
 
     it('should preview an unsent quote in the chosen language', async () => {
       await openSaved();

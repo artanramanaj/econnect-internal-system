@@ -161,7 +161,14 @@
     "invalidId": "ID e pavlefshme e klientit.",
     "invalidFilters": "Filtra kërkimi ose faqe e pavlefshme.",
     "notFound": "Klienti nuk u gjet.",
-    "added": "\"{{name}}\" u shtua."
+    "added": "\"{{name}}\" u shtua.",
+    "updated": "\"{{name}}\" u ruajt.",
+    "deactivated": "\"{{name}}\" u çaktivizua. Nuk shfaqet më në ofertat e reja.",
+    "restored": "\"{{name}}\" është sërish aktiv.",
+    "deleted": "\"{{name}}\" u fshi.",
+    "stale": "Dikush tjetër e ruajti këtë klient ndërkohë. Ringarkojeni dhe aplikoni sërish ndryshimet.",
+    "stillUsed_one": "\"{{name}}\" është në {{count}} ofertë, prandaj nuk mund të fshihet. Çaktivizojeni në vend të kësaj.",
+    "stillUsed_other": "\"{{name}}\" është në {{count}} oferta, prandaj nuk mund të fshihet. Çaktivizojeni në vend të kësaj."
   },
   "notifications": {
     "invalidId": "ID e pavlefshme e njoftimit.",
@@ -232,7 +239,9 @@
     "contractDeadlineRequired": "Shkruani afatin e kontratës.",
     "notificationTitleRequired": "Titulli duhet të ketë të paktën 2 karaktere",
     "notificationBodyRequired": "Mesazhi duhet të ketë të paktën 2 karaktere",
-    "recipientsRequired": "Zgjidhni të paktën një person"
+    "recipientsRequired": "Zgjidhni të paktën një person",
+    "settingPercent": "Shkruani një numër nga {{min}} deri në {{max}}, me së shumti 2 decimale",
+    "settingWholeNumber": "Shkruani një numër të plotë nga {{min}} deri në {{max}}"
   },
   "pdf": {
     "title": "Ofertë",
@@ -272,11 +281,16 @@
     "page": "Faqja {{page}} nga {{pages}}",
     "preview": "PARAPAMJE",
     "previewNote": "Parapamje: ende e padërguar klientit",
+    "swift": "SWIFT/BIC",
+    "terms": "Kushtet e përgjithshme",
     "units": {
       "pcs": "copë",
       "m": "m",
       "box": "kuti",
       "hr": "orë"
     }
+  },
+  "settings": {
+    "saved": "Cilësimet u ruajtën."
   }
 }

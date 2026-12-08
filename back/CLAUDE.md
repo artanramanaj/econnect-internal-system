@@ -5,7 +5,8 @@ Express 5 + TypeScript (ESM: imports end in `.js`), Prisma 7 on PostgreSQL, zod 
 change done. `npm test` runs the only unit tests there are (Node's built-in runner): the
 quote pricing, VAT, approval-threshold and status-transition rules
 (`services/quotePricing.test.ts`), the quote PDF's content (`services/quotePdf.test.ts`),
-what a project takes from an accepted quote (`services/projectFigures.test.ts`), the sales
+what a setting accepts and how a stored one is read (`services/settingsRules.test.ts`), what a
+project takes from an accepted quote (`services/projectFigures.test.ts`), the sales
 dashboard's periods and sums (`services/dashboardFigures.test.ts`), and notifications: who is
 told (`services/notificationRules.test.ts`), the live stream's registry
 (`services/notificationHub.test.ts`), the stream endpoint over real HTTP
@@ -20,10 +21,11 @@ A transaction that calls `notify(tx, …)` — directly or through `createProjec
 opened with `transaction()` from `lib/afterCommit.ts`, never `prisma.$transaction`: see
 "Notifications" in the root `CLAUDE.md`.
 
-`npm run setting` lists the `app_settings` values (approval threshold, eConnect's company
-details for the quote PDF); `npm run setting -- <key> "<value>"` sets one. Quote PDFs are
-stored under `uploads/quotes` (next to `uploads/brochures`; `UPLOADS_DIR` moves both), and
-`assets/eConnect.png` is the logo printed on them.
+`npm run setting` lists the `app_settings` values (every key in
+`constants/settings.constants.ts`: approval threshold, company details for the quote PDF,
+quote defaults); `npm run setting -- <key> "<value>"` sets one, checked as the System Settings
+screen checks it. Quote PDFs are stored under `uploads/quotes` (next to `uploads/brochures`;
+`UPLOADS_DIR` moves both), and `assets/eConnect.png` is the logo printed on them.
 
 ## i18n — Albanian (`sq`) and English (`en`)
 

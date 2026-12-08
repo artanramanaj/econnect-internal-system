@@ -28,6 +28,9 @@
       @if (canViewCatalog()) {
         <app-nav-link link="/products">{{ 'nav.products' | translate }}</app-nav-link>
       }
+      @if (canViewPartners()) {
+        <app-nav-link link="/partners">{{ 'nav.clients' | translate }}</app-nav-link>
+      }
       <app-nav-link link="/team-allocations">{{ 'nav.teamAllocations' | translate }}</app-nav-link>
       <app-nav-link link="/daily-cost-engine">{{ 'nav.dailyCostEngine' | translate }}</app-nav-link>
       <app-nav-link link="/bom">{{ 'nav.bom' | translate }}</app-nav-link>
@@ -50,7 +53,9 @@
         <app-nav-link link="/users">{{ 'nav.users' | translate }}</app-nav-link>
       }
 
-      <app-nav-link link="/settings">{{ 'nav.settings' | translate }}</app-nav-link>
+      @if (canViewSettings()) {
+        <app-nav-link link="/settings">{{ 'nav.settings' | translate }}</app-nav-link>
+      }
     </nav>
 
     <div class="flex flex-col gap-2">

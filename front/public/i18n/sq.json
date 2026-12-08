@@ -28,6 +28,7 @@
     "newQuote": "Ofertë e re",
     "projects": "Projektet",
     "products": "Produktet",
+    "clients": "Klientët",
     "teamAllocations": "Caktimi i ekipeve",
     "dailyCostEngine": "Motori i kostove ditore",
     "bom": "Lista e materialeve (BoM)",
@@ -374,6 +375,64 @@
       "deleteYes": "Po, fshije",
       "readOnly": "Mund ta shikoni katalogun, por jo ta ndryshoni."
     }
+  },
+  "partners": {
+    "breadcrumbRoot": "Katalogu",
+    "breadcrumb": "Klientët",
+    "title": "Klientët",
+    "new": "+ Klient i ri",
+    "table": {
+      "heading": "Klientët",
+      "search": "Kërko klientë",
+      "searchPlaceholder": "Emri, numri, qyteti ose nr. fiskal",
+      "filterByStatus": "Filtro sipas statusit",
+      "number": "Nr.",
+      "name": "Emri",
+      "contact": "Kontakti",
+      "quotes": "Ofertat",
+      "status": "Statusi",
+      "actions": "Veprimet",
+      "edit": "Ndrysho",
+      "view": "Shiko",
+      "loading": "Duke u ngarkuar…",
+      "empty": "Asnjë klient nuk përputhet me këta filtra.",
+      "pagesLabel": "Faqet e klientëve"
+    },
+    "status": {
+      "active": "Aktiv",
+      "inactive": "Joaktiv",
+      "all": "Të gjithë"
+    },
+    "fields": {
+      "legalName": "Emri ligjor",
+      "legalNameRequired": "Emri duhet të ketë të paktën 2 karaktere",
+      "tradeName": "Emri tregtar",
+      "businessNumber": "Nr. i biznesit",
+      "fiscalNumber": "Nr. fiskal",
+      "vatNumber": "Nr. i TVSH-së",
+      "billingAddress": "Adresa e faturimit",
+      "city": "Qyteti",
+      "email": "Email",
+      "emailInvalid": "Shkruani një adresë email të vlefshme",
+      "phone": "Telefoni",
+      "paymentTerms": "Kushtet e pagesës",
+      "paymentTermsPlaceholder": "p.sh. 30 ditë neto"
+    },
+    "drawer": {
+      "newHeading": "Klient i ri",
+      "usage": "Oferta: {{quotes}} · Projekte: {{projects}}",
+      "readOnly": "Mund ta shikoni këtë klient, por jo ta ndryshoni.",
+      "inactiveNote": "Joaktiv: ky klient nuk mund të zgjidhet në ofertat e reja. Ofertat ekzistuese nuk preken.",
+      "create": "Shto klientin",
+      "submit": "Ruaj ndryshimet",
+      "deactivateHint": "Çaktivizimi e fsheh klientin nga ofertat e reja dhe ruan historikun. Mund ta riktheni në çdo kohë.",
+      "deactivate": "Çaktivizo",
+      "restore": "Rikthe",
+      "delete": "Fshi klientin",
+      "deleteBlocked": "Ky klient është në oferta ose projekte, prandaj nuk mund të fshihet. Çaktivizojeni në vend të kësaj."
+    },
+    "deleteHeading": "Fshi klientin",
+    "confirmDelete": "Ta fshij \"{{name}}\"? Ky veprim nuk mund të zhbëhet."
   },
   "quotes": {
     "breadcrumbRoot": "Ofertat",
@@ -793,6 +852,56 @@
       "pagesLabel": "Faqet e njoftimeve të dërguara"
     }
   },
+  "settings": {
+    "subtitle": "Të dhënat e eConnect në PDF-në e ofertës, pragu i miratimit dhe vlerat me të cilat fillon një ofertë e re.",
+    "viewOnly": "Mund t'i shikoni këto cilësime. Vetëm një Super administrator mund t'i ndryshojë.",
+    "lastChanged": "Ndryshuar së fundi nga {{name}} më {{date}}",
+    "save": "Ruaj ndryshimet",
+    "discard": "Anulo ndryshimet",
+    "unsaved": "Ndryshime të paruajtura: {{count}}",
+    "company": {
+      "heading": "Të dhënat e kompanisë",
+      "description": "Shtypen në kokën dhe në fundin e çdo PDF-je oferte. Një fushë e lënë bosh nuk shtypet.",
+      "legalName": "Emri ligjor",
+      "address": "Adresa",
+      "city": "Qyteti",
+      "fiscalNumber": "Numri fiskal",
+      "vatNumber": "Numri i TVSH-së",
+      "phone": "Telefoni",
+      "email": "Email-i",
+      "website": "Uebfaqja",
+      "bankName": "Banka",
+      "iban": "IBAN",
+      "swift": "SWIFT/BIC",
+      "swiftHint": "Për klientët që paguajnë nga jashtë. Shtypet pas IBAN-it."
+    },
+    "approval": {
+      "heading": "Miratimi",
+      "description": "Kur një ofertë ka nevojë për miratimin e një administratori para se të dërgohet.",
+      "minMarkupPct": "Marzhi minimal",
+      "minMarkupHint": "Një ofertë e ruajtur me marzh të përgjithshëm nën këtë pret miratimin e një administratori. Kur ruan vetë administratori, merr vetëm një paralajmërim."
+    },
+    "quoteDefaults": {
+      "heading": "Vlerat fillestare të ofertës",
+      "description": "Me çfarë fillon një ofertë e re. Ndryshimi i tyre nuk prek asnjë ofertë të ruajtur.",
+      "markupPct": "Marzhi i një rreshti të ri nga katalogu",
+      "markupHint": "Çmimi llogaritet nga kostoja e artikullit. Mund të ndryshohet në rresht.",
+      "validityDays": "E vlefshme për",
+      "days": "ditë",
+      "validityHint": "Plotëson “E vlefshme deri më” nga data e ofertës në një ofertë ose version të ri. 0 e lë bosh.",
+      "pdfLanguage": "Gjuha e PDF-së",
+      "pdfLanguageHint": "Gjuha në të cilën ofrohet PDF-ja e ofertës derisa dikush të zgjedhë një tjetër.",
+      "termsSq": "Kushtet e përgjithshme (shqip)",
+      "termsEn": "Kushtet e përgjithshme (anglisht)",
+      "termsHint": "Shtypen në çdo PDF oferte në gjuhën e saj, pas të dhënave të pagesës. Nëse lihen bosh, nuk shtypet asgjë. Një ofertë e dërguar e ruan PDF-në me të cilën u dërgua."
+    },
+    "errors": {
+      "required": "Kjo fushë është e detyrueshme",
+      "tooLong": "Së shumti {{max}} karaktere",
+      "percent": "Një numër nga {{min}} deri në {{max}}, me së shumti 2 decimale",
+      "wholeNumber": "Një numër i plotë nga {{min}} deri në {{max}}"
+    }
+  },
   "matrix": {
     "areas": {
       "quotes": "Ofertat",
@@ -807,7 +916,8 @@
       "quoteManage": "Krijo, ndrysho & kopjo oferta",
       "quoteViewCost": "Shiko çmimin e kostos & marzhin",
       "quoteApprove": "Miraton ofertat nën marzhin minimal",
-      "catalogManage": "Produktet, shërbimet & klientët",
+      "catalogManage": "Produktet & shërbimet",
+      "partnerManage": "Klientët",
       "reportSales": "Raportet e shitjeve & statistikat",
       "quoteAccept": "Prano ofertën & cakto menaxherin e projektit",
       "projectManage": "Paneli i projektit, ekipi & planifikimi",

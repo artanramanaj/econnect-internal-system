@@ -22,7 +22,8 @@ phone or a signed order, which a person records.
    per line (Algorithm 6.1): type a markup and the price follows, or type a price and the
    markup follows.
 3. **Approval** (Algorithm 6.3). The threshold is 10%, stored in `app_settings` and never
-   hardcoded. What happens below it depends on who saves the revision:
+   hardcoded (System Settings changes it). What happens below it depends on who saves the
+   revision:
    - **Someone without `quote.approve`** (a project manager, a sales user): the quote becomes
      `PENDING_APPROVAL` and cannot be sent until an admin approves or rejects it.
    - **An approver** (admin, super admin): the save is not held. They get a warning, and the
@@ -38,7 +39,8 @@ phone or a signed order, which a person records.
    `uploads/quotes` with its SHA-256 on the revision (`pdf_file`, `pdf_sha256`), and locks
    the revision; from then on that stored file is served, never regenerated. The PDF never
    shows cost or markup. eConnect's own details on it come from `app_settings`
-   (`company.*`), set with `npm run setting -- company.iban "…"` in `back/`.
+   (`company.*`), set on the System Settings screen (or `npm run setting -- company.iban "…"`
+   in `back/`), and so do the standard terms it prints in its own language.
 5. **Outside EMS.** The PDF goes to the client by email or on paper; the client replies
    however clients reply.
 6. **Acceptance.** A person marks the revision accepted, types the client's order reference
@@ -92,6 +94,24 @@ members and change orders on a project are not built yet.
   controller compares statuses on its own. The status menu offers only `MANUAL_TRANSITIONS`,
   and never lets a quote become ready or sent while its approval is pending or rejected.
   Every status change is written to `quote_status_changes` (who, when, from, to, note).
+
+## Clients
+
+`/partners` (sidebar "Clients") lists the customers in `partners`, active or not.
+
+- `partner.manage` (super admin, admin, project manager) adds, edits, deactivates and deletes.
+  `partner.view` (sales) only looks.
+- The quote editor's dropdown and quick-create stay open to `quote.manage` / `catalog.*`, as
+  before (`back/routes/partnersRoutes.ts`).
+- **Delete only when unused.** A client on any quote or project cannot be deleted: the
+  foreign keys are `RESTRICT`, and the server answers 409 `partners.stillUsed`. The way out
+  is to **deactivate** (`isActive = false`), which can be undone.
+- An inactive client cannot be picked for a new quote. Its existing quotes still save,
+  because only quote creation checks `isActive`.
+- Edits carry the row's `version`: a save over someone else's is refused with
+  `partners.stale`.
+
+Not built: managing a client's sites, the supplier flag, the ProData partner sync.
 
 ## Sales dashboard
 
@@ -176,3 +196,29 @@ switch. A manual one stores the text as typed. A new type is an enum value, a
   `/notifications/send` is a table and keeps its pager.
 
 Not built: email, deleting a notification, sending to a whole group, per-user preferences.
+
+## System settings
+
+`/settings`: a super admin (`admin.settings`) edits, an admin (`admin.settings.view`) sees the
+same screen read-only; nobody else gets the link or the route. Values live in `app_settings`
+(key → text, with who last changed it on the screen). `back/constants/settings.constants.ts`
+is the one list of keys, with each one's type, limits and default: the readers in
+`settingsService.ts`, the seed, `npm run setting` and `PATCH /api/settings` all go through it,
+and `services/settingsRules.ts` checks a value (a stored one that no longer parses reads as
+its default, so a hand-typed value cannot take quoting down). **Every default is what EMS did
+before the setting existed.** A new setting is a registry entry, its reader, a field in the
+layout in `front/.../system-settings/system-settings.ts` and its label in both languages.
+
+| Section | Key (default) | What it does |
+|---|---|---|
+| Company details | `company.*`: legal name (required), address … IBAN, SWIFT | The quote PDF's header, footer and payment block; an empty one is not printed |
+| Approval | `quote.min_markup_pct` (10) | The threshold of step 3 |
+| Quote defaults | `quote.default_markup_pct` (20) | The markup a catalogue line starts with |
+| | `quote.default_validity_days` (0: none) | "Valid until" = quote date + N on a new quote and a new version; it follows the quote date until someone changes it |
+| | `quote.pdf_language` (sq) | The preview PDF and the Sent dialog start in it; the server uses it when no `lang` is given |
+| | `quote.terms_sq`, `quote.terms_en` (empty) | Standard terms printed on every PDF in its language. A sent PDF is frozen, so it keeps the terms it was sent with |
+
+The quote defaults reach the editor with `GET /api/quotes/options`.
+
+Not built: VAT rates and units, sign-up and password rules, document-number prefixes (a
+prefix changed in `document_sequences` lasts only until the next year's row is created).

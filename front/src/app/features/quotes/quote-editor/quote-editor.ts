@@ -57,6 +57,14 @@ import { needsApproval } from '../quote-pricing';
 import { STATUS_CLASSES, shortPercent } from '../../../shared/quote-status';
 import { QuoteTotals } from '../quote-totals/quote-totals';
 
+/** "2026-12-03" plus 30 days is "2027-01-02": calendar days, as the date input holds them. */
+function addDays(day: string, days: number): string {
+  const [year, month, date] = day.split('-').map(Number);
+  const result = new Date(year!, month! - 1, date! + days);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${result.getFullYear()}-${pad(result.getMonth() + 1)}-${pad(result.getDate())}`;
+}
+
 /**
  * One page for a new quote (/quotes/new) and a saved one (/quotes/:id).
  *
@@ -209,8 +217,12 @@ export class QuoteEditor {
     return loaded !== null && JSON.stringify(this.form.getRawValue()) !== loaded;
   });
 
-  /** The language of a preview PDF (a sent quote's PDF keeps the language it was sent in). */
-  readonly pdfLanguage = signal<PdfLanguage>('sq');
+  /**
+   * The language of a preview PDF (a sent quote's PDF keeps the language it
+   * was sent in): the default from System Settings until someone picks one.
+   */
+  readonly pdfLanguage = signal<PdfLanguage>(this.options().defaultPdfLanguage);
+  private pdfLanguagePicked = false;
   readonly openingPdf = signal(false);
 
   /** The PDF frozen when the current version was sent; null before. */
@@ -219,7 +231,7 @@ export class QuoteEditor {
   /** The status picked in the menu, waiting for its confirmation; null when none. */
   readonly statusTarget = signal<QuoteStatus | null>(null);
   /** For Sent: the language of the PDF the client gets. */
-  readonly sentLanguage = this.fb.nonNullable.control<PdfLanguage>('sq');
+  readonly sentLanguage = this.fb.nonNullable.control<PdfLanguage>(this.options().defaultPdfLanguage);
   readonly statusNote = this.fb.nonNullable.control('', Validators.maxLength(1000));
   /** Required when the target is Accepted. */
   readonly orderRef = this.fb.nonNullable.control('', Validators.maxLength(80));
@@ -257,13 +269,23 @@ export class QuoteEditor {
   private readonly itemSearch = new Subject<string>();
 
   constructor() {
-    this.quoteService.loadOptions().subscribe({ error: () => undefined });
+    this.quoteService.loadOptions().subscribe({
+      next: (options) => {
+        if (!this.pdfLanguagePicked) this.pdfLanguage.set(options.defaultPdfLanguage);
+        // A new quote: the defaults landed after the form was built.
+        if (this.quote() === null && !this.loading()) this.prefillValidUntil();
+      },
+      error: () => undefined,
+    });
 
     // "Valid until" is checked against the quote date, so it is checked again
-    // whenever that date moves.
-    this.form.controls.quoteDate.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.form.controls.validUntil.updateValueAndValidity());
+    // whenever that date moves; one this editor filled in moves with it.
+    this.form.controls.quoteDate.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.autoValidUntil !== null && this.form.controls.validUntil.value === this.autoValidUntil) {
+        this.prefillValidUntil(true);
+      }
+      this.form.controls.validUntil.updateValueAndValidity();
+    });
 
     // The options (which statuses are editable) and the session can land
     // after the quote, so access is re-applied whenever the answer changes.
@@ -318,6 +340,8 @@ export class QuoteEditor {
   private startNew(): void {
     this.quote.set(null);
     this.revisions.set([]);
+    // The options may be in hand from an earlier visit; if not, they fill it on arrival.
+    this.prefillValidUntil();
     this.partnerService.search().subscribe({
       next: (partners) => this.partners.set(partners),
       error: () => undefined,
@@ -338,6 +362,7 @@ export class QuoteEditor {
 
   /** Puts a saved quote on screen: the server's figures replace the preview. */
   private show(quote: QuoteDetail): void {
+    this.autoValidUntil = null;
     this.quote.set(quote);
     this.rejecting.set(false);
     this.drafting.set(false);
@@ -440,7 +465,8 @@ export class QuoteEditor {
   }
 
   addFromCatalogue(pick: LinePick): void {
-    this.insert(lineFromHit(this.fb, pick.hit, pick.section, this.defaultVat()), pick.section);
+    const markup = this.options().defaultMarkupPct;
+    this.insert(lineFromHit(this.fb, pick.hit, pick.section, this.defaultVat(), markup), pick.section);
     this.hits.set([]);
   }
 
@@ -528,8 +554,10 @@ export class QuoteEditor {
   startNewVersion(): void {
     if (!this.quote()?.actions.newVersion) return;
     this.statusTarget.set(null);
-    // A new version is a new offer: dated today unless another day is picked.
+    // A new version is a new offer: dated today unless another day is picked,
+    // and valid for the default number of days from then, when there is one.
     this.form.controls.quoteDate.setValue(this.today());
+    this.prefillValidUntil(true);
     this.drafting.set(true);
   }
 
@@ -558,7 +586,7 @@ export class QuoteEditor {
     if (!target) return;
     this.statusNote.reset('');
     this.orderRef.reset('');
-    this.sentLanguage.reset('sq');
+    this.sentLanguage.reset(this.options().defaultPdfLanguage);
     this.orderRefMissing.set(false);
     if (target === 'ACCEPTED') this.resetProjectFields();
     this.statusTarget.set(target);
@@ -669,6 +697,7 @@ export class QuoteEditor {
   // ---------- PDF ----------
 
   setPdfLanguage(event: Event): void {
+    this.pdfLanguagePicked = true;
     this.pdfLanguage.set((event.target as HTMLSelectElement).value === 'en' ? 'en' : 'sq');
   }
 
@@ -748,6 +777,27 @@ export class QuoteEditor {
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  }
+
+  /**
+   * The "valid until" this editor filled in itself from the default validity
+   * (System Settings); it follows the quote date until someone changes it.
+   */
+  private autoValidUntil: string | null = null;
+
+  /**
+   * Fills "valid until" with the quote date plus the default validity, when
+   * one is set: on a new quote while the field is empty, and — `restart` —
+   * for a new version, or when the quote date moves under a date filled in
+   * here. A day someone typed is never replaced.
+   */
+  private prefillValidUntil(restart = false): void {
+    const days = this.options().defaultValidityDays;
+    const quoteDate = this.form.controls.quoteDate.value;
+    const control = this.form.controls.validUntil;
+    if (!days || !quoteDate || (!restart && control.value !== '')) return;
+    this.autoValidUntil = addDays(quoteDate, days);
+    control.setValue(this.autoValidUntil);
   }
 
   /** The earliest day "valid until" may take: today, or the quote date if that is later. */

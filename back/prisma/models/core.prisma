@@ -34,11 +34,18 @@ model DocumentSequence {
 }
 
 /// Business settings that must not be hardcoded, e.g. the markup below which
-/// a quote needs approval. Values are strings; the reader parses them.
+/// a quote needs approval. Values are strings; the reader parses them. Which
+/// keys exist, their limits and defaults: constants/settings.constants.ts.
+/// Text, not VarChar: the standard terms printed on a quote run long.
 model AppSetting {
-  key       String   @id @db.VarChar(60) // quote.min_markup_pct
-  value     String   @db.VarChar(255)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  key         String   @id @db.VarChar(60) // quote.min_markup_pct
+  value       String   @db.Text
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+  /// Who last changed it on the settings screen; null for the seed and the CLI.
+  updatedById Int?     @map("updated_by_id")
 
+  updatedBy User? @relation("SettingEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
   @@map("app_settings")
 }
